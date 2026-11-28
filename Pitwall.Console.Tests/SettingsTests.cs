@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Pitwall.Data;
 
@@ -14,13 +15,42 @@ public sealed class SettingsTests : IDisposable
     private readonly string _previousPath = ConfigFile.FilePath;
     private readonly ConsoleOptions _console = new();
     private readonly LiveTimingOptions _liveTiming = new();
+    private readonly FakeModel _model = new();
     private readonly SettingsStore _store;
+
+    /// <summary>A transcription model whose download finishes, or fails, when the test says.</summary>
+    private sealed class FakeModel : ITranscriptionProvider
+    {
+        public TaskCompletionSource Download { get; set; } = new();
+
+        public string ModelPath => "model.bin";
+
+        public bool IsModelDownloaded { get; private set; }
+
+        public double DownloadProgress => 0.42;
+
+        public async Task EnsureModelDownloaded()
+        {
+            await Download.Task;
+            IsModelDownloaded = true;
+        }
+
+        public Task<string> TranscribeFromFileAsync(
+            string filePath,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult("");
+    }
 
     public SettingsTests()
     {
         Directory.CreateDirectory(_directory);
         ConfigFile.FilePath = Path.Join(_directory, "config.json");
-        _store = new SettingsStore(Options.Create(_console), Options.Create(_liveTiming));
+        _store = new SettingsStore(
+            Options.Create(_console),
+            Options.Create(_liveTiming),
+            _model,
+            NullLogger<SettingsStore>.Instance
+        );
     }
 
     public void Dispose()
@@ -98,5 +128,37 @@ public sealed class SettingsTests : IDisposable
 
         await _store.SaveAsync(protocol, "Automatic");
         Assert.Null(File()["ForceGraphicsProtocol"]);
+    }
+
+    [Fact]
+    public void TheTranscriptionModelDownloadsFromSettings()
+    {
+        var model = Find("TranscriptionModel");
+        Assert.Equal("Off · Enter downloads the model, 550 MB", _store.Value(model));
+        Assert.True(_store.CanDownload(model));
+
+        _store.StartDownload(model);
+        Assert.Equal("Downloading the model… 42%", _store.Value(model));
+        Assert.False(_store.CanDownload(model));
+
+        _model.Download.SetResult();
+        Assert.True(
+            SpinWait.SpinUntil(() => _store.Value(model) == "On · the model is downloaded", 5000)
+        );
+        Assert.False(_store.CanDownload(model));
+        // Nothing is written to the config file
+        Assert.False(System.IO.File.Exists(ConfigFile.FilePath));
+    }
+
+    [Fact]
+    public void AFailedDownloadSaysWhyAndCanBeTriedAgain()
+    {
+        var model = Find("TranscriptionModel");
+        _model.Download.SetException(new HttpRequestException("No route to host"));
+
+        _store.StartDownload(model);
+
+        Assert.True(SpinWait.SpinUntil(() => _store.CanDownload(model), 5000));
+        Assert.Equal("Download failed: No route to host · Enter tries again", _store.Value(model));
     }
 }

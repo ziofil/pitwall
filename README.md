@@ -83,7 +83,7 @@ Some optional features use tools you may need to install:
 | Feature | Needs |
 | --- | --- |
 | Team radio playback | `afplay` on macOS (built in), `mpg123` on Linux, or FFmpeg's `ffplay` anywhere (always used on Windows) |
-| Team radio transcription | FFmpeg, and the Whisper model: a one-time 550 MB download from the menu. Transcription runs entirely on your machine. |
+| Team radio transcription | FFmpeg, and the Whisper model: a one-time 550 MB download from **Settings**. Transcription runs entirely on your machine. |
 | Track images | `fontconfig` on Linux (`apt install libfontconfig`) |
 | F1 TV login window | WebView2 on Windows and WebKit on macOS (both built in); WebKitGTK on Linux |
 
@@ -139,7 +139,7 @@ If the login window doesn't work on your system, you can copy the token yourself
 
 ## Configuration
 
-The easiest way to change settings is **Settings** in the menu: every setting with its current value, changed with the arrow keys and <kbd>Enter</kbd> and saved to the config file straight away. Folders can be typed or pasted, and settings that only apply after a restart say so.
+The easiest way to change settings is **Settings** in the menu: every setting with its current value, changed with the arrow keys and <kbd>Enter</kbd> and saved to the config file straight away. Folders can be typed or pasted, and settings that only apply after a restart say so. The radio transcription model is downloaded from there too.
 
 Settings can also come from the `config.json` file itself, command line options or environment variables; command line options and environment variables win over the file, and the Settings screen tells you when one is in the way. Run `pitwall info` to see what's in use. Add `"$schema": "https://raw.githubusercontent.com/ziofil/pitwall/refs/heads/master/config.schema.json"` to the file for autocompletion in editors.
 

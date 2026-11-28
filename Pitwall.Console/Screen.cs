@@ -6,7 +6,6 @@ public enum Screen
     Shutdown,
     StartSimulatedSession,
     DownloadSession,
-    DownloadTranscriptionModel,
     Info,
     ManageAccount,
     SelectTeam,

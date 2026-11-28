@@ -21,10 +21,15 @@ public enum SettingKind
 
     /// <summary>Other text, typed in.</summary>
     Text,
+
+    /// <summary>Something Pitwall fetches, rather than a value; Enter downloads it.</summary>
+    Download,
 }
 
 /// <summary>A setting on the settings screen.</summary>
-/// <param name="Path">Its key in config.json, with <c>:</c> for nested settings.</param>
+/// <param name="Path">
+/// Its key in config.json, with <c>:</c> for nested settings. For a download, just its name.
+/// </param>
 /// <param name="AppliesNow">Whether a change takes effect straight away, or after a restart.</param>
 public sealed record Setting(
     string Path,
@@ -38,15 +43,22 @@ public sealed record Setting(
 /// <summary>
 /// The settings that can be changed from the settings screen: their current values, whether
 /// something other than config.json is overriding them, and saving changes to config.json (and
-/// to the running app, for the settings that can change while it runs).
+/// to the running app, for the settings that can change while it runs). Also the radio
+/// transcription model, downloaded from there.
 /// </summary>
 public sealed class SettingsStore(
     IOptions<ConsoleOptions> consoleOptions,
     IOptions<LiveTimingOptions> liveTimingOptions,
+    ITranscriptionProvider transcriptionProvider,
+    ILogger<SettingsStore> logger,
     IConfiguration? configuration = null
 )
 {
     private const string Automatic = "Automatic";
+    private const string TranscriptionModel = "TranscriptionModel";
+
+    // The transcription model's download, once started; it carries on off this screen
+    private Task? _modelDownload;
 
     // Values saved this run that only take effect after a restart, as shown on screen
     private readonly Dictionary<string, string> _pending = [];
@@ -92,6 +104,13 @@ public sealed class SettingsStore(
             AppliesNow: true
         ),
         new(
+            TranscriptionModel,
+            "Radio transcription",
+            "Transcribes the team's radio on the Comms page with a Whisper model that runs on this machine: no audio or text is sent anywhere. A one-time download of about 550 MB, kept in the data folder.",
+            SettingKind.Download,
+            AppliesNow: true
+        ),
+        new(
             nameof(ConsoleOptions.PreventDisplaySleep),
             "Keep the display awake",
             "Stop the screen sleeping while Pitwall runs, so the stream doesn't disconnect.",
@@ -132,9 +151,47 @@ public sealed class SettingsStore(
             nameof(ConsoleOptions.ForceGraphicsProtocol) =>
                 options.ForceGraphicsProtocol?.ToString() ?? Automatic,
             nameof(LiveTimingOptions.Verbose) => OnOff(options.Verbose),
+            TranscriptionModel => ModelStatus(),
             _ => "",
         };
     }
+
+    /// <summary>Whether Enter can start the setting's download: it isn't running or done.</summary>
+    public bool CanDownload(Setting setting) =>
+        setting.Path == TranscriptionModel
+        && (_modelDownload is null or { IsCompleted: true })
+        && !transcriptionProvider.IsModelDownloaded;
+
+    /// <summary>Starts the setting's download, unless it's running or done already.</summary>
+    public void StartDownload(Setting setting)
+    {
+        if (!CanDownload(setting))
+            return;
+        _modelDownload = Task.Run(async () =>
+        {
+            try
+            {
+                await transcriptionProvider.EnsureModelDownloaded();
+                logger.LogInformation("Transcription model downloaded");
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Failed to download the transcription model");
+                throw;
+            }
+        });
+    }
+
+    private string ModelStatus() =>
+        _modelDownload switch
+        {
+            { IsCompleted: false } =>
+                $"Downloading the model… {Math.Floor(transcriptionProvider.DownloadProgress * 100)}%",
+            _ when transcriptionProvider.IsModelDownloaded => "On · the model is downloaded",
+            { IsFaulted: true, Exception: var ex } =>
+                $"Download failed: {ex.GetBaseException().Message} · Enter tries again",
+            _ => "Off · Enter downloads the model, 550 MB",
+        };
 
     /// <summary>
     /// Where the setting is overridden from, if it's also set on the command line or in an

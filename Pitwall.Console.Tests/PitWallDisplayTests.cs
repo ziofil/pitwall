@@ -102,6 +102,8 @@ public class PitWallDisplayTests(SampleRaceFixture fixture) : IClassFixture<Samp
 
         Assert.Contains("Data folder", text);
         Assert.Contains("Image protocol", text);
+        Assert.Contains("Radio transcription", text);
+        Assert.Contains("Enter downloads the model", text);
         Assert.Contains("after a restart", text);
         Assert.Contains("Saved to", text);
     }

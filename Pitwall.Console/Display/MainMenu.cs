@@ -26,7 +26,6 @@ public sealed class MainMenu(
     TimingDataProcessor timingData,
     PitWallContext context,
     Formula1Account accountService,
-    ITranscriptionProvider transcriptionProvider,
     SessionSchedule schedule,
     SessionDownloads downloads,
     DownloadBrowser downloadBrowser
@@ -127,20 +126,10 @@ public sealed class MainMenu(
                     () => Go(Screen.ManageAccount)
                 )
             );
-            if (!transcriptionProvider.IsModelDownloaded)
-            {
-                items.Add(
-                    new(
-                        "Download radio transcription model",
-                        "One-time 550 MB download. Team radio is then transcribed automatically, on this machine.",
-                        () => Go(Screen.DownloadTranscriptionModel)
-                    )
-                );
-            }
             items.Add(
                 new(
                     "Settings",
-                    "Folders, notifications, image drawing and more, saved to the config file.",
+                    "Folders, notifications, radio transcription, image drawing and more.",
                     () => Go(Screen.Settings)
                 )
             );

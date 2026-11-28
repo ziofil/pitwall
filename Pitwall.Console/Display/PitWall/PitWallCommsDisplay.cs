@@ -175,7 +175,7 @@ public sealed partial class PitWallCommsDisplay(
         else if (!transcriber.ModelAvailable)
             rows.Add(
                 new Markup(
-                    "[grey]To transcribe messages, download the transcription model from the menu (one time, 550 MB, runs on this machine).[/]"
+                    "[grey]To transcribe messages, download the transcription model in Settings (one time, 550 MB, runs on this machine).[/]"
                 )
             );
         rows.Add(new Text(""));
