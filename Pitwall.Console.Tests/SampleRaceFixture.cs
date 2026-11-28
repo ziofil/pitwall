@@ -36,7 +36,11 @@ public sealed class SampleAustinQualifyingFixture()
         new DateTimeOffset(2026, 10, 24, 22, 0, 40, TimeSpan.Zero)
     );
 
-/// <summary>Pitwall just launched: no session started, no data.</summary>
+/// <summary>
+/// Pitwall just launched: no session started, no data. F1's schedule is
+/// <see cref="FakeArchive"/>'s, between sessions: qualifying at the Qatar Grand Prix finished a
+/// couple of hours ago.
+/// </summary>
 public sealed class NoSessionFixture() : SampleSessionFixture(null, 0);
 
 /// <summary>
@@ -55,7 +59,8 @@ public sealed class LiveSessionFixture()
 
 /// <summary>
 /// Replays a recorded session from the repository's sample data up to a set lap, so displays can
-/// be rendered against real timing data. With no session, nothing is replayed.
+/// be rendered against real timing data. With no session, nothing is replayed. F1's schedule and
+/// archive are a <see cref="FakeArchive"/> with nothing on, so tests never go to F1's servers.
 /// </summary>
 public abstract class SampleSessionFixture : IDisposable
 {
@@ -121,7 +126,11 @@ public abstract class SampleSessionFixture : IDisposable
             .AddSingleton<PitWallCommsDisplay>()
             .AddSingleton<RainRadar>()
             .AddSingleton<RainForecast>()
-            .AddSingleton<PitWallWeatherDisplay>();
+            .AddSingleton<PitWallWeatherDisplay>()
+            .AddSingleton<IDataImporter>(x => new FakeArchive(
+                x.GetRequiredService<Microsoft.Extensions.Options.IOptions<LiveTimingOptions>>(),
+                intoQualifying: TimeSpan.FromHours(3)
+            ));
         configure?.Invoke(services);
         Services = services.BuildServiceProvider();
 
