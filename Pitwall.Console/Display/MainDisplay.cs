@@ -8,6 +8,7 @@ public class MainDisplay(
     MainMenu menu,
     PitWallContext context,
     SessionInfoProcessor sessionInfo,
+    SessionSchedule schedule,
     IHttpClientFactory httpClientFactory,
     Formula1Account accountService,
     ILogger<MainDisplay> logger
@@ -49,12 +50,8 @@ public class MainDisplay(
                 .Append(new Markup($"[grey]{Chequer(40)}[/]").Centered())
         );
 
+        var now = DateTimeOffset.UtcNow;
         var menuPanel = MenuPanel();
-        var statusPanel = StatusPanel();
-        var body = new Layout("Body").SplitColumns(
-            new Layout("Menu", menuPanel).Ratio(3),
-            new Layout("Status", statusPanel).Ratio(2)
-        );
 
         // The version, the update notice when there is one, then the credits that fit
         var update = NewerVersion() is { } newer
@@ -73,11 +70,47 @@ public class MainDisplay(
             {
                 // Size the panels to their content at this width (the status wraps more on
                 // narrow screens), leaving any spare height as space below. On short terminals
-                // the logo gives way to a one-line title so the panels keep their height
+                // things give way in turn so the panels keep their height: the pit wall keys
+                // (its footer shows them too), then the logo for a one-line title, then the
+                // weekend's timetable
                 var menuWidth = width * 3 / 5;
-                var bodyHeight = Math.Max(
-                    Lines(menuPanel, menuWidth),
-                    Lines(statusPanel, width - menuWidth)
+                var menuHeight = Lines(menuPanel, menuWidth);
+                (bool Keys, bool Weekend, bool Compact)[] fits =
+                [
+                    (true, true, false),
+                    (false, true, false),
+                    (false, true, true),
+                    (false, false, true),
+                ];
+                Panel live = null!;
+                IRenderable status = null!;
+                var liveHeight = 0;
+                var bodyHeight = 0;
+                var compact = false;
+                foreach (var (keys, weekend, smallTitle) in fits)
+                {
+                    live = LivePanel(now, weekend);
+                    status = StatusPanel(keys);
+                    liveHeight = Lines(live, width - menuWidth);
+                    bodyHeight = Math.Max(
+                        menuHeight,
+                        liveHeight + Lines(status, width - menuWidth)
+                    );
+                    compact = smallTitle;
+                    var titleHeight = compact ? 1 : Logo.Length + 3;
+                    if (height is not { } rows || titleHeight + 1 + bodyHeight + 1 <= rows)
+                        break;
+                }
+
+                // The status takes the rest of the column, so it ends level with the menu
+                var body = new Layout("Body").SplitColumns(
+                    new Layout("Menu", menuPanel).Ratio(3),
+                    new Layout("Right")
+                        .Ratio(2)
+                        .SplitRows(
+                            new Layout("Live", live).Size(liveHeight),
+                            new Layout("Status", status)
+                        )
                 );
                 var footerParts = new List<string>();
                 foreach (var part in credits)
@@ -97,7 +130,6 @@ public class MainDisplay(
                     )
                 ).Centered();
 
-                var compact = height is { } rows && rows < Logo.Length + 3 + bodyHeight + 2;
                 var title = compact
                     ? (IRenderable)
                         new Markup(
@@ -125,10 +157,11 @@ public class MainDisplay(
         for (var i = 0; i < items.Count; i++)
         {
             var label = Markup.Escape(items[i].Label);
+            var live = items[i].Live ? " [#e10600]●[/]" : "";
             rows.Add(
                 i == selected
-                    ? new Markup($"[#e10600]▌[/][bold black on white] {label} [/]")
-                    : new Markup($"  [white]{label}[/]")
+                    ? new Markup($"[#e10600]▌[/][bold black on white] {label} [/]{live}")
+                    : new Markup($"  [white]{label}[/]{live}")
             );
         }
         rows.Add(new Text(""));
@@ -143,7 +176,120 @@ public class MainDisplay(
         };
     }
 
-    private IRenderable StatusPanel()
+    /// <summary>
+    /// The session on now, or else the next one, and the weekend's timetable when it's known
+    /// (that needs an F1 TV login).
+    /// </summary>
+    private Panel LivePanel(DateTimeOffset now, bool withWeekend)
+    {
+        var rows = new List<IRenderable>();
+        var live = schedule.Current(now);
+        if (live is not null)
+        {
+            var progress =
+                now < live.Start ? $"starts in {Until(live.Start - now)}"
+                : now <= live.End ? $"{Until(now - live.Start)} in"
+                : "running over";
+            rows.Add(new Markup($"[bold #e10600]●[/] [bold]{Markup.Escape(live.Meeting)}[/]"));
+            rows.Add(
+                new Markup($"  [bold white]{Markup.Escape(live.Name)}[/] [grey]· {progress}[/]")
+            );
+            rows.Add(
+                new Markup(
+                    $"  [grey]{live.Start.ToLocalTime():HH:mm}–{live.End.ToLocalTime():HH:mm} your time[/]"
+                )
+            );
+        }
+        else if (schedule.Next(now) is { } next)
+        {
+            rows.Add(new Markup("[grey]Nothing on right now. Next:[/]"));
+            rows.Add(
+                new Markup(
+                    $"[bold]{Markup.Escape(next.Meeting)}[/] [grey]·[/] {Markup.Escape(next.Name)}"
+                )
+            );
+            rows.Add(
+                new Markup(
+                    $"[grey]{next.Start.ToLocalTime():ddd d MMM HH:mm} your time · in {Until(next.Start - now)}[/]"
+                )
+            );
+        }
+        else if (schedule.Last(now) is { } last)
+        {
+            rows.Add(new Markup("[grey]Nothing on right now. Last:[/]"));
+            rows.Add(
+                new Markup(
+                    $"[bold]{Markup.Escape(last.Meeting)}[/] [grey]·[/] {Markup.Escape(last.Name)}"
+                )
+            );
+            rows.Add(
+                new Markup($"[grey]ended {last.End.ToLocalTime():ddd d MMM HH:mm} your time[/]")
+            );
+        }
+        else
+        {
+            rows.Add(
+                new Markup(
+                    schedule.Fetched
+                        ? "[grey]Couldn't reach F1's live timing.[/]"
+                        : "[grey]Checking F1's live timing…[/]"
+                )
+            );
+        }
+
+        var weekend = withWeekend ? schedule.Weekend(now) : [];
+        if (weekend.Count > 1)
+        {
+            rows.Add(new Text(""));
+            rows.Add(new Markup("[grey]This weekend, your time[/]"));
+            // One space between columns, so the longest names fit beside the menu at 80 columns
+            var grid = new Grid()
+                .AddColumn(
+                    new GridColumn
+                    {
+                        Width = 3,
+                        NoWrap = true,
+                        Padding = new(0, 0, 1, 0),
+                    }
+                )
+                .AddColumn(new GridColumn { NoWrap = true, Padding = new(0, 0, 1, 0) })
+                .AddColumn(new GridColumn { NoWrap = true, Padding = new(0) });
+            foreach (var session in weekend)
+            {
+                var on = SessionSchedule.IsOn(session, now);
+                grid.AddRow(
+                    new Markup($"[grey]{session.Start.ToLocalTime():ddd}[/]"),
+                    new Markup(
+                        on ? $"[bold]{Markup.Escape(session.Name)}[/]" : Markup.Escape(session.Name)
+                    ),
+                    new Markup(
+                        on ? "[#e10600]● live[/]"
+                        : session.Start < now ? "[grey]done[/]"
+                        : $"{session.Start.ToLocalTime():HH:mm}"
+                    )
+                );
+            }
+            rows.Add(grid);
+        }
+
+        return new Panel(new Rows(rows))
+        {
+            Header = new PanelHeader(
+                live is null ? "[bold] LIVE [/]" : "[bold] [#e10600]●[/] LIVE NOW [/]"
+            ),
+            Expand = true,
+            Padding = new Padding(1, 0),
+            BorderStyle = new Style(foreground: PitWallTheme.Grid),
+        };
+    }
+
+    /// <summary>A time to go or gone, roughly: <c>1d 4h</c>, <c>3h 20m</c>, <c>12 min</c>.</summary>
+    private static string Until(TimeSpan span) =>
+        span.TotalDays >= 1 ? $"{(int)span.TotalDays}d {span.Hours}h"
+        : span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m"
+        : $"{Math.Max(1, (int)Math.Round(span.TotalMinutes))} min";
+
+    private IRenderable StatusPanel(bool withKeys)
     {
         // Labels in their own column, so values that wrap stay lined up
         var grid = new Grid().AddColumn(new GridColumn { Width = 7, NoWrap = true }).AddColumn();
@@ -208,13 +354,13 @@ public class MainDisplay(
             keys.AddRow(new Markup($"[white]{key}[/]"), new Markup($"[grey]{action}[/]"));
         }
 
-        var rows = new List<IRenderable>
+        var rows = new List<IRenderable> { grid };
+        if (withKeys)
         {
-            grid,
-            new Text(""),
-            new Markup("[grey]On the pit wall[/]"),
-            keys,
-        };
+            rows.Add(new Text(""));
+            rows.Add(new Markup("[grey]On the pit wall[/]"));
+            rows.Add(keys);
+        }
 
         return new Panel(new Rows(rows))
         {

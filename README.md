@@ -95,6 +95,8 @@ Start `pitwall` and use the menu with the arrow keys and <kbd>Enter</kbd>. One s
 2. Pick the team to follow.
 3. Move between the pages with <kbd>◄</kbd>/<kbd>►</kbd> or <kbd>1</kbd>–<kbd>5</kbd>.
 
+The **LIVE** panel on the right shows the session on now, or else the next one, and once you're logged in to F1 TV the weekend's timetable in your time zone. When a session is on, the first menu entry is named after it and marked with a red dot.
+
 To try it straight away, choose one of the two demos from the 2026 United States Grand Prix weekend in Austin: **the race**, from lights out to the chequered flag with pit stops and two virtual safety cars, or **qualifying**, Q1 to Q3 with every car's telemetry. Both are built into Pitwall, so there's nothing to download and no account needed.
 
 More recorded sessions, from 2024, are in this repository's `Sample Data` folder. Start Pitwall with `--data-directory "/path/to/pitwall/Sample Data"` and choose **Replay a session** to play them.
@@ -125,7 +127,7 @@ Since the 2025 Dutch Grand Prix, F1 only publishes some live data to logged-in F
 - car telemetry on the Telemetry page
 - pit stop times
 
-Replays of recorded sessions include everything, without an account. Downloading past sessions from F1's archive needs one.
+Replays of recorded sessions include everything, without an account. Downloading past sessions from F1's archive needs one, as does the weekend's timetable on the launch screen.
 
 To log in, choose **F1 TV account** in the menu and press <kbd>Enter</kbd>, or run `pitwall login`. A window opens on the F1 login page; once you've signed in, Pitwall picks up the session token and saves it in its config file. Your password is never seen or stored. Tokens last about a week; the menu tells you when yours has expired. To log in with a different account or after changing your password, choose **Log in again** on the same screen (once per run), or run `pitwall logout`.
 

@@ -6,7 +6,13 @@ namespace Pitwall.Console;
 /// <param name="Label">What the entry is called.</param>
 /// <param name="Detail">A line explaining what it does, shown while it's selected.</param>
 /// <param name="Activate">Runs when the entry is chosen with Enter.</param>
-public sealed record MainMenuItem(string Label, string Detail, Func<Task> Activate);
+/// <param name="Live">Whether it's for a session on now, which the menu marks.</param>
+public sealed record MainMenuItem(
+    string Label,
+    string Detail,
+    Func<Task> Activate,
+    bool Live = false
+);
 
 /// <summary>
 /// The launch screen menu, navigated with the arrow keys and Enter. Which entries are offered
@@ -76,7 +82,8 @@ public sealed class MainMenu(
                             state.SessionStarted = true;
                             await liveTimingClient.StartAsync();
                             await Go(Screen.PitWallTiming);
-                        }
+                        },
+                        Live: live is not null
                     )
                 );
                 foreach (var demo in DemoSession.All)
@@ -134,7 +141,7 @@ public sealed class MainMenu(
                     "F1 TV account",
                     accountService.IsAuthenticated == Formula1Account.AuthenticationResult.Success
                         ? "Logged in. Manage your F1 TV account."
-                        : "Log in for car telemetry and positions in live sessions, and to download past sessions.",
+                        : "Log in for car telemetry and positions in live sessions, the weekend's timetable and downloads.",
                     () => Go(Screen.ManageAccount)
                 )
             );
