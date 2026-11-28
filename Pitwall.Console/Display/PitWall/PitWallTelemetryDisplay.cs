@@ -144,8 +144,8 @@ public sealed class PitWallTelemetryDisplay(
     }
 
     /// <summary>
-    /// Why there's no telemetry yet. Recordings (and the demo) carry their own car data, so a
-    /// login only matters for live sessions, and only while not logged in.
+    /// Why there's no telemetry yet. Recordings carry their own car data, so a login only matters
+    /// for live sessions, and only while not logged in.
     /// </summary>
     private string NoTelemetryMessage()
     {
@@ -159,7 +159,7 @@ public sealed class PitWallTelemetryDisplay(
             : """
                 [yellow]No car telemetry received yet.[/]
 
-                Recordings and the demo include it once their car data starts, usually within a minute or two.
+                Recordings include it once their car data starts, usually within a minute or two.
                 For live sessions, car telemetry needs an F1 TV subscription: log in with [bold]pitwall login[/].
                 """;
     }

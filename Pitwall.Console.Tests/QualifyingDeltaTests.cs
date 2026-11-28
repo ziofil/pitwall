@@ -4,11 +4,11 @@ using Pitwall.Data;
 namespace Pitwall.Console.Tests;
 
 /// <summary>
-/// The live delta to each car's best lap, on the qualifying demo in Q3 with both McLarens on
-/// their final push laps.
+/// The live delta to each car's best lap, in Q3 of the 2026 United States GP with both McLarens
+/// on their final push laps.
 /// </summary>
-public class QualifyingDeltaTests(SampleQualifyingDemoFixture fixture)
-    : IClassFixture<SampleQualifyingDemoFixture>
+public class QualifyingDeltaTests(SampleAustinQualifyingFixture fixture)
+    : IClassFixture<SampleAustinQualifyingFixture>
 {
     private async Task<string> RenderAsync<T>(int width = 160, int height = 45)
         where T : IDisplay

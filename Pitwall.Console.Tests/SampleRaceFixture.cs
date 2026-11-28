@@ -27,12 +27,12 @@ public sealed class SampleQualifyingFixture()
     : SampleSessionFixture("2024_Imola_Qualifying", int.MaxValue);
 
 /// <summary>
-/// The qualifying demo (2026 United States GP) in Q3, as both McLarens are on their final push
-/// laps: they cross the line at 22:01:10 and 22:01:18.
+/// 2026 United States GP qualifying in Q3, as both McLarens are on their final push laps: they
+/// cross the line at 22:01:10 and 22:01:18.
 /// </summary>
-public sealed class SampleQualifyingDemoFixture()
+public sealed class SampleAustinQualifyingFixture()
     : SampleSessionFixture(
-        DemoSession.Qualifying,
+        "2026_Austin_Qualifying",
         new DateTimeOffset(2026, 10, 24, 22, 0, 40, TimeSpan.Zero)
     );
 
@@ -67,12 +67,12 @@ public abstract class SampleSessionFixture : IDisposable
     /// <summary>Whether the circuit outline could be downloaded for the track page.</summary>
     public bool HasCircuitMap { get; }
 
-    /// <summary>Replays a built-in demo up to a moment of it.</summary>
-    protected SampleSessionFixture(DemoSession demo, DateTimeOffset until)
+    /// <summary>Replays a recorded session from the sample data up to a moment of it.</summary>
+    protected SampleSessionFixture(string session, DateTimeOffset until)
         : this(null, 0)
     {
         var clock = Services.GetRequiredService<IDateTimeProvider>();
-        SessionReplay.Replay(Services, demo.Unpack(), () => clock.Utc >= until);
+        SessionReplay.Replay(Services, SampleData.Folder(session), () => clock.Utc >= until);
         HasCircuitMap =
             Services.GetRequiredService<SessionInfoProcessor>().Latest.CircuitPoints.Count > 0;
     }
@@ -130,7 +130,7 @@ public abstract class SampleSessionFixture : IDisposable
         var lapCount = Services.GetRequiredService<LapCountProcessor>();
         SessionReplay.Replay(
             Services,
-            FindSampleDirectory(session),
+            SampleData.Folder(session),
             () => lapCount.Latest.CurrentLap > replayToLap
         );
 
@@ -188,19 +188,6 @@ public abstract class SampleSessionFixture : IDisposable
         if (Directory.Exists(_dataDirectory))
             Directory.Delete(_dataDirectory, recursive: true);
         GC.SuppressFinalize(this);
-    }
-
-    private static string FindSampleDirectory(string name)
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null)
-        {
-            var candidate = Path.Join(directory.FullName, "Sample Data", name);
-            if (Directory.Exists(candidate))
-                return candidate;
-            directory = directory.Parent;
-        }
-        throw new DirectoryNotFoundException($"Couldn't find Sample Data/{name}");
     }
 }
 

@@ -7,13 +7,13 @@ using Pitwall.Data;
 
 namespace Pitwall.Console.Tests;
 
-/// <summary>The live delta to each car's best lap, against the qualifying demo.</summary>
+/// <summary>The live delta to each car's best lap, through 2026 United States GP qualifying.</summary>
 public class LapDeltaTests
 {
     [Fact]
     public void TheLiveDeltaAtTheLineMatchesTheOfficialLapTimes()
     {
-        var directory = DemoSession.Qualifying.Unpack();
+        var directory = SampleData.Folder("2026_Austin_Qualifying");
         var services = new ServiceCollection()
             .AddLogging(x => x.AddProvider(NullLoggerProvider.Instance))
             .AddLiveTiming(new ConfigurationBuilder().Build())

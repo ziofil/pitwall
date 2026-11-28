@@ -97,9 +97,7 @@ Start `pitwall` and use the menu with the arrow keys and <kbd>Enter</kbd>. One s
 
 The **LIVE** panel on the right shows the session on now, or else the next one, and once you're logged in to F1 TV the weekend's timetable in your time zone. When a session is on, the first menu entry is named after it and marked with a red dot.
 
-To try it straight away, choose one of the two demos from the 2026 United States Grand Prix weekend in Austin: **the race**, from lights out to the chequered flag with pit stops and two virtual safety cars, or **qualifying**, Q1 to Q3 with every car's telemetry. Both are built into Pitwall, so there's nothing to download and no account needed.
-
-More recorded sessions, from 2024, are in this repository's `Sample Data` folder. Start Pitwall with `--data-directory "/path/to/pitwall/Sample Data"` and choose **Replay a session** to play them.
+To try it when nothing is on, download a past session (that needs an F1 TV login), or replay the recordings in this repository's `Sample Data` folder: start Pitwall with `--data-directory "/path/to/pitwall/Sample Data"` and choose **Replay a session**. They include the 2026 Mexico City Grand Prix from lap 29, and races, qualifying and practice from 2024.
 
 ## Keys
 

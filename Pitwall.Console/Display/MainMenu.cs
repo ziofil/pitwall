@@ -86,24 +86,6 @@ public sealed class MainMenu(
                         Live: live is not null
                     )
                 );
-                foreach (var demo in DemoSession.All)
-                {
-                    items.Add(
-                        new(
-                            demo.Name,
-                            demo.Description,
-                            async () =>
-                            {
-                                state.SessionStarted = true;
-                                _ = jsonTimingClient.LoadSimulationDataAsync(
-                                    demo.Unpack(),
-                                    demo.StartAt
-                                );
-                                await Go(Screen.PitWallTiming);
-                            }
-                        )
-                    );
-                }
                 items.Add(
                     new(
                         "Replay a session",

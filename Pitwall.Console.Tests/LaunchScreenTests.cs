@@ -18,7 +18,6 @@ public class LaunchScreenTests(NoSessionFixture fixture) : IClassFixture<NoSessi
         var text = await fixture.RenderAsync(display, width, height);
 
         Assert.Contains("Watch", text);
-        Assert.Contains("Demo", text);
         Assert.Contains("Replay a session", text);
         Assert.Contains("Download a past session", text);
         Assert.DoesNotContain("Open the pit wall", text);

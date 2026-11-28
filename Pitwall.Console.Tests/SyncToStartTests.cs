@@ -65,15 +65,16 @@ public class SyncToStartTests
     }
 
     [Fact]
-    public void TheRaceDemoKnowsWhenTheLightsWentOut()
+    public void ARecordedRaceKnowsWhenTheLightsWentOut()
     {
         var services = new ServiceCollection()
             .AddLogging(x => x.AddProvider(NullLoggerProvider.Instance))
             .AddLiveTiming(new ConfigurationBuilder().Build())
             .BuildServiceProvider();
-        SessionReplay.Replay(services, DemoSession.Race.Unpack(), () => false);
+        SessionReplay.Replay(services, SampleData.Folder("2024_Silverstone_Race"), () => false);
 
+        // The 2024 British Grand Prix started at 14:03:12.54 UTC
         var starts = services.GetRequiredService<SessionStarts>().All;
-        Assert.Contains(LightsOut, starts);
+        Assert.Contains(new DateTimeOffset(2024, 7, 7, 14, 3, 12, 540, TimeSpan.Zero), starts);
     }
 }
