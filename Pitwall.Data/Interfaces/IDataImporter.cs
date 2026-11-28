@@ -10,6 +10,12 @@ public interface IDataImporter
     Task<ListMeetingsApiResponse> GetMeetingsAsync(int year);
 
     /// <summary>
+    /// Gets the session F1's live timing is set up for: the one on now, or between sessions the
+    /// last or the next one. Needs no F1 TV login, unlike <see cref="GetMeetingsAsync"/>.
+    /// </summary>
+    Task<CurrentSessionResponse> GetCurrentSessionAsync();
+
+    /// <summary>
     /// Imports all the live timing data for the session in the given <paramref name="year"/>
     /// with the provided <paramref name="meetingKey"/> and <paramref name="sessionKey"/>.
     /// </summary>

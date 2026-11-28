@@ -69,6 +69,26 @@ public sealed class DataImporter(
     }
 
     /// <inheritdoc />
+    public async Task<CurrentSessionResponse> GetCurrentSessionAsync()
+    {
+        var httpClient = httpClientFactory.CreateClient("Default");
+        return await httpClient
+                .GetFromJsonAsync(
+                    "https://livetiming.formula1.com/static/SessionInfo.json",
+                    TimingDataSerializerContext.Raw.CurrentSessionResponse
+                )
+                .ConfigureAwait(false)
+            ?? throw new InvalidOperationException("An error occurred parsing the API response");
+    }
+
+    /// <summary>
+    /// The folder in the data directory a session is saved in, whether imported or recorded
+    /// live, e.g. <c>2025_Jeddah_Race</c>.
+    /// </summary>
+    public static string SessionFolderName(int year, string location, string sessionName) =>
+        $"{year}_{location}_{sessionName}".Replace(' ', '_');
+
+    /// <inheritdoc />
     public async Task ImportSessionAsync(int year, int meetingKey, int sessionKey)
     {
         var res = await GetMeetingsAsync(year);
@@ -108,7 +128,7 @@ public sealed class DataImporter(
 
         var directory = Path.Join(
             options.Value.DataDirectory,
-            $"{year}_{location}_{sessionName}".Replace(' ', '_')
+            SessionFolderName(year, location, sessionName)
         );
 
         var liveFilePath = Path.Join(directory, "live.jsonl");

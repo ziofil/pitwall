@@ -64,6 +64,11 @@ namespace Pitwall.Data;
 [JsonSerializable(typeof(string[]))] // For SignalR messages
 [JsonSerializable(typeof(JsonObject))] // For SignalR messages
 [JsonSerializable(typeof(ListMeetingsApiResponse))] // For IDataImporter
+[JsonSerializable(typeof(CurrentSessionResponse))] // For IDataImporter
+[JsonSerializable(
+    typeof(CurrentSessionResponse.MeetingDetail),
+    TypeInfoPropertyName = "CurrentSessionResponse_MeetingDetail"
+)]
 [JsonSerializable(typeof(Dictionary<string, JsonNode>))]
 public partial class TimingDataSerializerContext : JsonSerializerContext
 {
