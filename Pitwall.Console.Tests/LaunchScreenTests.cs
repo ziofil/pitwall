@@ -5,7 +5,7 @@ using Spectre.Console.Rendering;
 
 namespace Pitwall.Console.Tests;
 
-/// <summary>The launch screen before any session has started.</summary>
+/// <summary>The launch screen before any session has started, with nothing on.</summary>
 public class LaunchScreenTests(NoSessionFixture fixture) : IClassFixture<NoSessionFixture>
 {
     [Theory]
@@ -14,10 +14,13 @@ public class LaunchScreenTests(NoSessionFixture fixture) : IClassFixture<NoSessi
     [InlineData(160, 45)]
     public async Task OffersTheWaysToStartASession(int width, int height)
     {
+        await fixture.Services.GetRequiredService<SessionSchedule>().RefreshAsync();
         var display = fixture.Services.GetRequiredService<MainDisplay>();
         var text = await fixture.RenderAsync(display, width, height);
 
-        Assert.Contains("Watch", text);
+        // Nothing to watch live between sessions, but the next one is shown
+        Assert.DoesNotContain("Watch", text);
+        Assert.Contains("Nothing on right now. Next:", text);
         Assert.Contains("Replay a session", text);
         Assert.Contains("Download a past session", text);
         Assert.DoesNotContain("Open the pit wall", text);
@@ -39,7 +42,7 @@ public class LiveLaunchScreenTests(LiveSessionFixture fixture) : IClassFixture<L
 
         Assert.Contains("LIVE NOW", text);
         Assert.Contains("Qatar Grand Prix", text);
-        Assert.Contains("Watch Lusail Qualifying live", text);
+        Assert.Contains("Watch Qatar GP Qualifying live", text);
         Assert.Contains("Download a past session", text);
         // Everything fits, down to the last menu entry
         Assert.Contains("Quit", text);

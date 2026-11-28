@@ -63,28 +63,23 @@ public sealed class MainMenu(
             // second one would mix with it
             if (!SessionRunning)
             {
-                // Named after the session on now, from F1's schedule, once it's been fetched
-                var now = DateTimeOffset.UtcNow;
-                var live = schedule.Current(now);
-                var next = schedule.Next(now);
-                items.Add(
-                    new(
-                        live is null
-                            ? "Watch a live session"
-                            : $"Watch {live.Location} {live.Name} live",
-                        live is not null ? "Connect to the F1 live timing feed for this session."
-                            : next is not null
-                                ? $"No session on now. Next: {next.Location} {next.Name}, {next.Start.ToLocalTime():ddd d MMM HH:mm} your time."
-                            : "Connect to the F1 live timing feed for the session happening now.",
-                        async () =>
-                        {
-                            state.SessionStarted = true;
-                            await liveTimingClient.StartAsync();
-                            await Go(Screen.PitWallTiming);
-                        },
-                        Live: live is not null
-                    )
-                );
+                // Only while a session is on, from F1's schedule, and named after it
+                if (schedule.Current(DateTimeOffset.UtcNow) is { } live)
+                {
+                    items.Add(
+                        new(
+                            $"Watch {live.Meeting.Replace("Grand Prix", "GP")} {live.Name} live",
+                            $"{live.Meeting} {live.Name} at {live.Location}, {live.Start.ToLocalTime():HH:mm}–{live.End.ToLocalTime():HH:mm} your time. Connects to F1's live timing feed.",
+                            async () =>
+                            {
+                                state.SessionStarted = true;
+                                await liveTimingClient.StartAsync();
+                                await Go(Screen.PitWallTiming);
+                            },
+                            Live: true
+                        )
+                    );
+                }
                 items.Add(
                     new(
                         "Replay a session",

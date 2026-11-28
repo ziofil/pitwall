@@ -34,7 +34,7 @@ public class PitWallDisplayTests(SampleRaceFixture fixture) : IClassFixture<Samp
         Assert.Contains("Quit", text);
         // A session is running, so another can't be started on top of it
         Assert.DoesNotContain("Replay a session", text);
-        Assert.DoesNotContain("Watch a live session", text);
+        Assert.DoesNotContain("Watch", text);
         Assert.Contains("restart Pitwall to watch a different session", text);
         // Debug screens are no longer in the menu
         Assert.DoesNotContain("Raw data", text);
