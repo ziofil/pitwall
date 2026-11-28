@@ -5,6 +5,7 @@ public enum Screen
     Main,
     Shutdown,
     StartSimulatedSession,
+    DownloadSession,
     DownloadTranscriptionModel,
     Info,
     ManageAccount,

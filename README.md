@@ -16,7 +16,7 @@ The layouts follow what you can see of real pit walls: the black FIA timing moni
 - [Keys](#keys)
 - [F1 TV account](#f1-tv-account)
 - [Configuration](#configuration)
-- [Recording, replays and imports](#recording-replays-and-imports)
+- [Recording, replays and downloads](#recording-replays-and-downloads)
 - [Building and contributing](#building-and-contributing)
 - [Credits and licence](#credits-and-licence)
 
@@ -91,7 +91,7 @@ Some optional features use tools you may need to install:
 
 Start `pitwall` and use the menu with the arrow keys and <kbd>Enter</kbd>. One session runs at a time: to switch to another, restart Pitwall.
 
-1. **Watch a live session** to connect to the session happening now, or **Replay a session** to play back a recorded or imported one.
+1. **Watch a live session** to connect to the session happening now, **Replay a session** to play back one you watched or downloaded, or **Download a past session** to get one from F1's archive.
 2. Pick the team to follow.
 3. Move between the pages with <kbd>◄</kbd>/<kbd>►</kbd> or <kbd>1</kbd>–<kbd>5</kbd>.
 
@@ -125,7 +125,7 @@ Since the 2025 Dutch Grand Prix, F1 only publishes some live data to logged-in F
 - car telemetry on the Telemetry page
 - pit stop times
 
-Replays and imports of finished sessions include everything, without an account.
+Replays of recorded sessions include everything, without an account. Downloading past sessions from F1's archive needs one.
 
 To log in, choose **F1 TV account** in the menu and press <kbd>Enter</kbd>, or run `pitwall login`. A window opens on the F1 login page; once you've signed in, Pitwall picks up the session token and saves it in its config file. Your password is never seen or stored. Tokens last about a week; the menu tells you when yours has expired. To log in with a different account or after changing your password, choose **Log in again** on the same screen (once per run), or run `pitwall logout`.
 
@@ -165,11 +165,13 @@ Default locations:
 
 The data and log locations can be changed with the settings above; the config file is always read from its default location.
 
-## Recording, replays and imports
+## Recording, replays and downloads
 
 Every live session you watch is recorded to the data directory, in a folder named after the session (for example `2025_Jeddah_Race`), so you can replay it later with **Replay a session**.
 
-You can also download finished sessions from F1:
+To get a finished session you didn't watch, choose **Download a past session**. The seasons since 2018, a season's events (latest first) and an event's sessions are in three columns: <kbd>▲</kbd>/<kbd>▼</kbd> to move, <kbd>►</kbd> and <kbd>◄</kbd> to go between them. <kbd>Enter</kbd> on a session downloads it to the data directory, which takes a minute or so and carries on if you leave the screen; once it's saved, <kbd>Enter</kbd> replays it. F1 only serves its archive to logged-in F1 TV subscribers, so this needs a [login](#f1-tv-account).
+
+Or from the command line:
 
 ```sh
 pitwall import 2025                                          # list the meetings of a season

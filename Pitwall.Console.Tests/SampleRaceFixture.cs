@@ -40,6 +40,20 @@ public sealed class SampleQualifyingDemoFixture()
 public sealed class NoSessionFixture() : SampleSessionFixture(null, 0);
 
 /// <summary>
+/// Pitwall just launched during a session: F1's schedule and archive are <see cref="FakeArchive"/>,
+/// half an hour into qualifying at the Qatar Grand Prix.
+/// </summary>
+public sealed class LiveSessionFixture()
+    : SampleSessionFixture(
+        null,
+        0,
+        services =>
+            services.AddSingleton<IDataImporter>(x => new FakeArchive(
+                x.GetRequiredService<Microsoft.Extensions.Options.IOptions<LiveTimingOptions>>()
+            ))
+    );
+
+/// <summary>
 /// Replays a recorded session from the repository's sample data up to a set lap, so displays can
 /// be rendered against real timing data. With no session, nothing is replayed.
 /// </summary>
@@ -60,7 +74,12 @@ public abstract class SampleSessionFixture
             Services.GetRequiredService<SessionInfoProcessor>().Latest.CircuitPoints.Count > 0;
     }
 
-    protected SampleSessionFixture(string? session, int replayToLap)
+    /// <param name="configure">Changes to the services, e.g. fakes for F1's servers.</param>
+    protected SampleSessionFixture(
+        string? session,
+        int replayToLap,
+        Action<IServiceCollection>? configure = null
+    )
     {
         // An empty data directory, so tests never find a downloaded Whisper model and start
         // transcribing (which would download radio audio)
@@ -80,6 +99,9 @@ public abstract class SampleSessionFixture
             .AddSingleton<NoTerminalImages>()
             .AddSingleton<Graphics.ITerminalImages>(x => x.GetRequiredService<NoTerminalImages>())
             .AddSingleton<StartSimulatedSessionOptions>()
+            .AddSingleton<SessionDownloads>()
+            .AddSingleton<DownloadBrowser>()
+            .AddSingleton<DownloadSessionDisplay>()
             .AddSingleton<MainMenu>()
             .AddSingleton<SettingsStore>()
             .AddSingleton<SettingsDisplay>()
@@ -94,6 +116,7 @@ public abstract class SampleSessionFixture
             .AddSingleton<RainRadar>()
             .AddSingleton<RainForecast>()
             .AddSingleton<PitWallWeatherDisplay>();
+        configure?.Invoke(services);
         Services = services.BuildServiceProvider();
 
         if (session is null)

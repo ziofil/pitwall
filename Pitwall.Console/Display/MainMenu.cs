@@ -21,7 +21,9 @@ public sealed class MainMenu(
     PitWallContext context,
     Formula1Account accountService,
     ITranscriptionProvider transcriptionProvider,
-    SessionSchedule schedule
+    SessionSchedule schedule,
+    SessionDownloads downloads,
+    DownloadBrowser downloadBrowser
 )
 {
     /// <summary>Whether a live or recorded session has started sending data.</summary>
@@ -98,7 +100,7 @@ public sealed class MainMenu(
                 items.Add(
                     new(
                         "Replay a session",
-                        "Play back a recorded or imported session. Download old ones with: pitwall import",
+                        "Play back a session you watched live or downloaded.",
                         async () =>
                         {
                             replayOptions.Sessions =
@@ -108,13 +110,31 @@ public sealed class MainMenu(
                         }
                     )
                 );
+                var downloading = downloads.Running.Select(x => x.Name).ToList();
+                var loggedIn =
+                    accountService.IsAuthenticated == Formula1Account.AuthenticationResult.Success;
+                var archive =
+                    $"Any session since {SessionDownloads.FirstSeason} from F1's archive, to replay.";
+                items.Add(
+                    new(
+                        "Download a past session",
+                        downloading.Count > 0 ? $"Downloading {string.Join(", ", downloading)}…"
+                            : loggedIn ? archive
+                            : $"{archive} Needs an F1 TV login.",
+                        async () =>
+                        {
+                            await Go(Screen.DownloadSession);
+                            downloadBrowser.Open(DateTimeOffset.UtcNow);
+                        }
+                    )
+                );
             }
             items.Add(
                 new(
                     "F1 TV account",
                     accountService.IsAuthenticated == Formula1Account.AuthenticationResult.Success
                         ? "Logged in. Manage your F1 TV account."
-                        : "Log in to receive car telemetry and positions during live sessions.",
+                        : "Log in for car telemetry and positions in live sessions, and to download past sessions.",
                     () => Go(Screen.ManageAccount)
                 )
             );

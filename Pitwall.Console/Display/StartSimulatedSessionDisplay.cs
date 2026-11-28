@@ -141,10 +141,8 @@ public class StartSimulatedSessionDisplay(
             $"""
             [yellow]No recorded sessions found in {dataDirectory}.[/]
 
-            Sessions you watch live are recorded there automatically. To get a finished session, download it from F1:
-              [bold]pitwall import 2025[/]                       list the events of a season
-              [bold]pitwall import 2025 --meeting-key <key>[/]   list an event's sessions
-              [bold]pitwall import 2025 --meeting-key <key> --session-key <key>[/]   download one
+            Sessions you watch live are recorded there automatically. To get a finished session from F1's archive,
+            choose [bold]Download a past session[/] in the menu (it needs an F1 TV login).
 
             To replay recordings kept somewhere else, start Pitwall with [bold]--data-directory <folder>[/],
             for example the [bold]Sample Data[/] folder in the Pitwall repository.
