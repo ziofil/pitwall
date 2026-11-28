@@ -57,9 +57,12 @@ public sealed class LiveSessionFixture()
 /// Replays a recorded session from the repository's sample data up to a set lap, so displays can
 /// be rendered against real timing data. With no session, nothing is replayed.
 /// </summary>
-public abstract class SampleSessionFixture
+public abstract class SampleSessionFixture : IDisposable
 {
     public IServiceProvider Services { get; }
+
+    // An empty data directory of its own, deleted when the tests using the fixture are done
+    private readonly string _dataDirectory;
 
     /// <summary>Whether the circuit outline could be downloaded for the track page.</summary>
     public bool HasCircuitMap { get; }
@@ -83,7 +86,10 @@ public abstract class SampleSessionFixture
     {
         // An empty data directory, so tests never find a downloaded Whisper model and start
         // transcribing (which would download radio audio)
-        var dataDirectory = Path.Join(Path.GetTempPath(), $"pitwall-tests-{Guid.NewGuid():N}");
+        var dataDirectory = _dataDirectory = Path.Join(
+            Path.GetTempPath(),
+            $"pitwall-tests-{Guid.NewGuid():N}"
+        );
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(
                 new Dictionary<string, string?> { ["DataDirectory"] = dataDirectory }
@@ -175,6 +181,13 @@ public abstract class SampleSessionFixture
         );
 
         return text;
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dataDirectory))
+            Directory.Delete(_dataDirectory, recursive: true);
+        GC.SuppressFinalize(this);
     }
 
     private static string FindSampleDirectory(string name)
