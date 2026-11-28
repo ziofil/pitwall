@@ -74,18 +74,29 @@ public class TranscriptionProvider(
                 ModelPath
             );
             Directory.CreateDirectory(Directory.GetParent(ModelPath)!.FullName);
-            using var modelStream = await WhisperGgmlDownloader.Default.GetGgmlModelAsync(
-                GgmlType.LargeV3Turbo,
-                QuantizationType.Q5_0
-            );
 
-            using var fileWriter = File.OpenWrite(ModelPath);
-
-            _downloadStream = fileWriter;
-
-            await modelStream.CopyToAsync(fileWriter);
-
-            _downloadStream = null;
+            // Downloaded under a temporary name and moved into place once complete, so a
+            // download still running, or cut short, isn't taken for the model
+            var partial = ModelPath + ".partial";
+            using (
+                var modelStream = await WhisperGgmlDownloader.Default.GetGgmlModelAsync(
+                    GgmlType.LargeV3Turbo,
+                    QuantizationType.Q5_0
+                )
+            )
+            using (var fileWriter = File.Create(partial))
+            {
+                _downloadStream = fileWriter;
+                try
+                {
+                    await modelStream.CopyToAsync(fileWriter);
+                }
+                finally
+                {
+                    _downloadStream = null;
+                }
+            }
+            File.Move(partial, ModelPath, overwrite: true);
         }
         else
         {
