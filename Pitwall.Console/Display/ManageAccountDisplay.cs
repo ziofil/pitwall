@@ -44,7 +44,7 @@ public sealed class ManageAccountDisplay(
                 )}[/]. Your account credentials are not stored anywhere.
                 Simply remove the token entry from this file, or run [bold]pitwall logout[/] to remove usage of your token.
 
-                See https://github.com/ziofil/pitwall#f1-tv-account-login for details
+                See https://github.com/ziofil/pitwall#f1-tv-account for details
 
 
                 {LoginPrompt("Press [bold]Enter[/] to open a browser to login to your F1 TV account.")}
