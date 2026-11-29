@@ -51,6 +51,45 @@
       <NugetPackageVersion>$(OverridePackageVersion)</NugetPackageVersion>
     </PropertyGroup>
   </Target>
+  <!--
+    SharpWebview ships no webview library, which draws the F1 TV login window, for ARM Linux, so
+    linux-arm64 builds compile one: once, and again when the script changes. Without the tools it
+    needs, the build carries on with a warning, and Pitwall says the login window can't open. A
+    release stops instead, as it would ship without the login window.
+  -->
+  <PropertyGroup>
+    <WebviewBuildScript>$(MSBuildProjectDirectory)/Native/build-webview.sh</WebviewBuildScript>
+    <WebviewLibrary>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'webview', 'libwebview.so'))</WebviewLibrary>
+    <WebviewBuildFailure Condition="'$(PublicRelease)' == 'true'">ErrorAndStop</WebviewBuildFailure>
+    <WebviewBuildFailure Condition="'$(PublicRelease)' != 'true'"
+      >WarnAndContinue</WebviewBuildFailure>
+  </PropertyGroup>
+  <Target
+    Name="BuildWebviewLibrary"
+    Condition="'$(RuntimeIdentifier)' == 'linux-arm64'"
+    Inputs="$(WebviewBuildScript)"
+    Outputs="$(WebviewLibrary)"
+  >
+    <Exec
+      Command="bash &quot;$(WebviewBuildScript)&quot; &quot;$(WebviewLibrary)&quot;"
+      ContinueOnError="$(WebviewBuildFailure)"
+    />
+  </Target>
+  <Target
+    Name="IncludeWebviewLibrary"
+    BeforeTargets="AssignTargetPaths"
+    DependsOnTargets="BuildWebviewLibrary"
+    Condition="'$(RuntimeIdentifier)' == 'linux-arm64'"
+  >
+    <ItemGroup Condition="Exists('$(WebviewLibrary)')">
+      <None
+        Include="$(WebviewLibrary)"
+        Link="libwebview.so"
+        CopyToOutputDirectory="PreserveNewest"
+        CopyToPublishDirectory="PreserveNewest"
+      />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Pitwall.Console.Tests" />
   </ItemGroup>

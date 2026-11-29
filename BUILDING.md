@@ -28,6 +28,16 @@ a single executable as an artifact.
 `PublicRelease` tells `Nerdbank.GitVersioning` that this is a public build, so it shouldn't use prerelease version
 suffixes.
 
+### ARM Linux: the login window's library
+
+SharpWebview, which draws the F1 TV login window, ships no webview library for `linux-arm64`, so `linux-arm64` builds compile
+one with [`Pitwall.Console/Native/build-webview.sh`](Pitwall.Console/Native/build-webview.sh): the same webview source
+SharpWebview builds its own from, compiled against WebKitGTK. It needs curl, g++, pkg-config and WebKitGTK 4.1's headers
+(`webkit2gtk-4.1` on Arch, `libwebkit2gtk-4.1-dev` on Debian and Ubuntu). It's built once, into `Pitwall.Console/obj/webview/`.
+
+Without those, a build carries on with a warning, and Pitwall says the login window can't open; a `PublicRelease` build
+stops with an error instead.
+
 ## Refreshing generated files
 
 ```sh

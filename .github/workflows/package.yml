@@ -39,6 +39,11 @@ jobs:
       - name: Restore dependencies
         run: dotnet restore
 
+      # The ARM Linux build compiles the login window's webview library, against WebKitGTK
+      - name: Install WebKitGTK
+        if: ${{ matrix.target == 'linux-arm64' }}
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+
       - name: Build ${{ matrix.target }} executable
         run: dotnet publish -r ${{ matrix.target }} -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:IncludeAllContentForSelfExtract=true -p:PublicRelease=true Pitwall.Console/Pitwall.Console.csproj -o ${{ matrix.target }}-output
 

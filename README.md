@@ -85,7 +85,7 @@ Some optional features use tools you may need to install:
 | Team radio playback | `afplay` on macOS (built in), `mpg123` on Linux, or FFmpeg's `ffplay` anywhere (always used on Windows) |
 | Team radio transcription | FFmpeg, and the Whisper model: a one-time 550 MB download from **Settings**. Transcription runs entirely on your machine. |
 | Track images | `fontconfig` on Linux (`apt install libfontconfig`) |
-| F1 TV login window | WebView2 on Windows and WebKit on macOS (both built in); WebKitGTK on Linux. There's none on ARM Linux yet: [copy the token yourself](#f1-tv-account) |
+| F1 TV login window | WebView2 on Windows and WebKit on macOS (both built in); WebKitGTK on Linux |
 
 ## Getting started
 
@@ -129,7 +129,7 @@ Replays of recorded sessions include everything, without an account. Downloading
 
 To log in, choose **F1 TV account** in the menu and press <kbd>Enter</kbd>, or run `pitwall login`. A window opens on the F1 login page; once you've signed in, Pitwall picks up the session token and saves it in its config file. Your password is never seen or stored. Tokens last about a week; the menu tells you when yours has expired. To log in with a different account or after changing your password, choose **Log in again** on the same screen (once per run), or run `pitwall logout`.
 
-On ARM Linux there's no login window yet (the library it's drawn with has no build for it), so Pitwall says so instead of opening one. There, or if the login window doesn't work on your system, you can copy the token yourself: log in at [account.formula1.com](https://account.formula1.com/#/en/login), open your browser's developer tools, copy the value of the `login-session` cookie for `formula1.com`, and add it to the config file:
+If the login window doesn't work on your system, you can copy the token yourself: log in at [account.formula1.com](https://account.formula1.com/#/en/login), open your browser's developer tools, copy the value of the `login-session` cookie for `formula1.com`, and add it to the config file:
 
 ```json
 {
@@ -192,7 +192,7 @@ Issues and pull requests are welcome.
 
 ## Credits and licence
 
-Pitwall started as a fork of [undercut-f1](https://github.com/JustAman62/undercut-f1) by Aman Dhoot, which did the hard work of connecting to the F1 live timing feed, recording and replaying sessions, and drawing in the terminal. Both owe a lot to [FastF1](https://github.com/theOehrly/Fast-F1), which worked out much of how the live timing feed works. Circuit outlines and typical pit loss times come from the [MultiViewer](https://multiviewer.app) API.
+Pitwall started as a fork of [undercut-f1](https://github.com/JustAman62/undercut-f1) by Aman Dhoot, which did the hard work of connecting to the F1 live timing feed, recording and replaying sessions, and drawing in the terminal. Both owe a lot to [FastF1](https://github.com/theOehrly/Fast-F1), which worked out much of how the live timing feed works. Circuit outlines and typical pit loss times come from the [MultiViewer](https://multiviewer.app) API. The F1 TV login window is drawn by [webview](https://github.com/webview/webview) (MIT licence), through [SharpWebview](https://github.com/webview/webview_csharp).
 
 Pitwall is unofficial and is not associated in any way with the Formula 1 companies. F1, FORMULA ONE, FORMULA 1, FIA FORMULA ONE WORLD CHAMPIONSHIP, GRAND PRIX and related marks are trade marks of Formula One Licensing B.V.
 

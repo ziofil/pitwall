@@ -5,8 +5,8 @@ using Pitwall.Data;
 namespace Pitwall.Console.Tests;
 
 /// <summary>
-/// Logging in where the login window can't open, such as on ARM Linux, which SharpWebview ships
-/// no webview library for.
+/// Logging in where the login window can't open: its webview library didn't load, e.g. on Linux
+/// without WebKitGTK.
 /// </summary>
 public class AccountLoginTests(NoSessionFixture fixture) : IClassFixture<NoSessionFixture>
 {

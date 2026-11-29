@@ -19,8 +19,8 @@ public sealed class AccountLogin(Formula1Account accountService, ILogger<Account
     /// <summary>
     /// Whether the login window can open on this system: the native webview library it's drawn
     /// with has to load, and on Linux WebKitGTK with it. SharpWebview ships no build of the library
-    /// for ARM Linux, so there it never can. Checked the first time it's asked, as loading the
-    /// library loads WebKitGTK too. Tests set it.
+    /// for ARM Linux, so Pitwall builds its own there (see Native/build-webview.sh). Checked the
+    /// first time it's asked, as loading the library loads WebKitGTK too. Tests set it.
     /// </summary>
     public bool WindowAvailable
     {
@@ -30,7 +30,7 @@ public sealed class AccountLogin(Formula1Account accountService, ILogger<Account
 
     /// <summary>What to do where <see cref="WindowAvailable"/> is false, as console markup.</summary>
     public const string WindowUnavailableMarkup = """
-        [yellow]The login window can't open on this system.[/] On Linux it needs WebKitGTK installed, and Pitwall has no login window for ARM Linux yet.
+        [yellow]The login window can't open on this system.[/] On Linux it needs WebKitGTK installed.
         Log in with your own browser and copy the token into the config file instead: see https://github.com/ziofil/pitwall#f1-tv-account
         """;
 
