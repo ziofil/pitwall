@@ -85,7 +85,7 @@ Some optional features use tools you may need to install:
 | Team radio playback | `afplay` on macOS (built in), `mpg123` on Linux, or FFmpeg's `ffplay` anywhere (always used on Windows) |
 | Team radio transcription | FFmpeg, and the Whisper model: a one-time 550 MB download from **Settings**. Transcription runs entirely on your machine. |
 | Track images | `fontconfig` on Linux (`apt install libfontconfig`) |
-| F1 TV login window | WebView2 on Windows and WebKit on macOS (both built in); WebKitGTK on Linux |
+| F1 TV login window | WebView2 on Windows and WebKit on macOS (both built in); WebKitGTK on Linux. There's none on ARM Linux yet: [copy the token yourself](#f1-tv-account) |
 
 ## Getting started
 
@@ -129,7 +129,7 @@ Replays of recorded sessions include everything, without an account. Downloading
 
 To log in, choose **F1 TV account** in the menu and press <kbd>Enter</kbd>, or run `pitwall login`. A window opens on the F1 login page; once you've signed in, Pitwall picks up the session token and saves it in its config file. Your password is never seen or stored. Tokens last about a week; the menu tells you when yours has expired. To log in with a different account or after changing your password, choose **Log in again** on the same screen (once per run), or run `pitwall logout`.
 
-If the login window doesn't work on your system, you can copy the token yourself: log in at [account.formula1.com](https://account.formula1.com/#/en/login), open your browser's developer tools, copy the value of the `login-session` cookie for `formula1.com`, and add it to the config file:
+On ARM Linux there's no login window yet (the library it's drawn with has no build for it), so Pitwall says so instead of opening one. There, or if the login window doesn't work on your system, you can copy the token yourself: log in at [account.formula1.com](https://account.formula1.com/#/en/login), open your browser's developer tools, copy the value of the `login-session` cookie for `formula1.com`, and add it to the config file:
 
 ```json
 {

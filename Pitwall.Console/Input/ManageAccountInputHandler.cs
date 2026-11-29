@@ -3,8 +3,8 @@ using Pitwall.Data;
 namespace Pitwall.Console;
 
 /// <summary>
-/// On the account screen: when logged out, Enter opens the login window. When logged in, the
-/// arrows pick one of <see cref="LoggedInOptions"/> and Enter runs it.
+/// On the account screen: when logged out, Enter opens the login window, if it can open here. When
+/// logged in, the arrows pick one of <see cref="LoggedInOptions"/> and Enter runs it.
 /// </summary>
 public sealed class ManageAccountInputHandler(
     State state,
@@ -15,7 +15,10 @@ public sealed class ManageAccountInputHandler(
     /// <summary>What can be done when already logged in, in the order shown.</summary>
     public static readonly string[] LoggedInOptions = ["Log in again", "Log out", "Back to menu"];
 
-    public bool IsEnabled => true;
+    // Logged out, Enter only opens the login window, so it's off where the window can't open. Only
+    // checked on this screen, since checking loads the window's library
+    public bool IsEnabled =>
+        state.CurrentScreen != Screen.ManageAccount || LoggedIn || accountLogin.WindowAvailable;
 
     public Screen[] ApplicableScreens => [Screen.ManageAccount];
 
@@ -83,7 +86,7 @@ public sealed class ManageAccountInputHandler(
 
     private async Task StartLoginAsync()
     {
-        if (accountLogin.WindowUsed)
+        if (accountLogin.WindowUsed || !accountLogin.WindowAvailable)
             return;
 
         _status = StatusFlags.Waiting;

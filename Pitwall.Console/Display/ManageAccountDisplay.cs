@@ -47,20 +47,21 @@ public sealed class ManageAccountDisplay(
                 See https://github.com/ziofil/pitwall#f1-tv-account-login for details
 
 
-                Press [bold]Enter[/] to open a browser to login to your F1 TV account.
+                {LoginPrompt("Press [bold]Enter[/] to open a browser to login to your F1 TV account.")}
                 """,
-            Formula1Account.AuthenticationResult.InvalidToken => """
-                The stored token is invalid. Press [bold]Enter[/] to log in again.
+            Formula1Account.AuthenticationResult.InvalidToken => $"""
+                The stored token is invalid.
+                {LoginPrompt("Press [bold]Enter[/] to log in again.")}
                 """,
             Formula1Account.AuthenticationResult.InvalidSubscriptionStatus => $"""
                 Your Formula 1 Access Token does not have an active (paid) subscription status.
                 If you've recently subscribed, you may want to try logging in again.
 
-                Press [bold]Enter[/] to log in again.
+                {LoginPrompt("Press [bold]Enter[/] to log in again.")}
                 """,
             Formula1Account.AuthenticationResult.ExpiredToken => $"""
                 [yellow]Formula 1 account token has expired![/]
-                Please press [bold]Enter[/] to open a browser window to log back in
+                {LoginPrompt("Please press [bold]Enter[/] to open a browser window to log back in")}
                 """,
             _ => "Unknown error",
         };
@@ -76,6 +77,10 @@ public sealed class ManageAccountDisplay(
         return Task.FromResult<IRenderable>(new Panel(new Markup(markupText)).Expand());
     }
 
+    /// <summary>How to log in: the given prompt, or what to do instead where the window can't open.</summary>
+    private string LoginPrompt(string prompt) =>
+        accountLogin.WindowAvailable ? prompt : AccountLogin.WindowUnavailableMarkup;
+
     /// <summary>The logged-in options, with the one under the cursor highlighted.</summary>
     private string LoggedInOptions()
     {
@@ -87,7 +92,9 @@ public sealed class ManageAccountDisplay(
             "\n",
             options.Select(
                 (option, i) =>
-                    option == "Log in again" && accountLogin.WindowUsed
+                    option == "Log in again" && !accountLogin.WindowAvailable
+                        ? $"  [grey]{option} (the login window can't open on this system)[/]"
+                    : option == "Log in again" && accountLogin.WindowUsed
                         ? $"  [grey]{option} (restart Pitwall first: the login window opens once per run)[/]"
                     : i == state.CursorOffset ? $"[#e10600]▌[/][bold black on white] {option} [/]"
                     : $"  {option}"

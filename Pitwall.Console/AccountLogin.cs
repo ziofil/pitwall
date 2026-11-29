@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using Pitwall.Data;
 using SharpWebview;
@@ -13,8 +14,37 @@ public sealed class AccountLogin(Formula1Account accountService, ILogger<Account
     /// </summary>
     public bool WindowUsed { get; private set; }
 
+    private bool? _windowAvailable;
+
+    /// <summary>
+    /// Whether the login window can open on this system: the native webview library it's drawn
+    /// with has to load, and on Linux WebKitGTK with it. SharpWebview ships no build of the library
+    /// for ARM Linux, so there it never can. Checked the first time it's asked, as loading the
+    /// library loads WebKitGTK too. Tests set it.
+    /// </summary>
+    public bool WindowAvailable
+    {
+        get => _windowAvailable ??= CanLoadWebview();
+        internal set => _windowAvailable = value;
+    }
+
+    /// <summary>What to do where <see cref="WindowAvailable"/> is false, as console markup.</summary>
+    public const string WindowUnavailableMarkup = """
+        [yellow]The login window can't open on this system.[/] On Linux it needs WebKitGTK installed, and Pitwall has no login window for ARM Linux yet.
+        Log in with your own browser and copy the token into the config file instead: see https://github.com/ziofil/pitwall#f1-tv-account
+        """;
+
     public async Task<Formula1Account.TokenPayload?> LoginAsync(Action<LoginStatus> onStatusUpdate)
     {
+        // Don't even create the window without its library: the constructor throws, and then the
+        // half-built window's finalizer calls into the library again and throws on the finalizer
+        // thread, which ends the process a moment later
+        if (!WindowAvailable)
+        {
+            onStatusUpdate(LoginStatus.Failed);
+            return null;
+        }
+
         WindowUsed = true;
         await MainThreadDispatch.Execute(async () => await LoginCoreAsync(onStatusUpdate));
         return accountService.Payload;
@@ -95,6 +125,21 @@ public sealed class AccountLogin(Formula1Account accountService, ILogger<Account
         onStatusUpdate(LoginStatus.Complete);
 
         return cookie;
+    }
+
+    /// <summary>Loads the webview library the way <see cref="Webview"/>'s native calls will.</summary>
+    private bool CanLoadWebview()
+    {
+        try
+        {
+            NativeLibrary.Load("webview", typeof(Webview).Assembly, null);
+            return true;
+        }
+        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException)
+        {
+            logger.LogWarning(e, "The login window can't open: its webview library didn't load");
+            return false;
+        }
     }
 
     private static string GetInitScript()

@@ -52,6 +52,13 @@ public static partial class CommandHandler
         AnsiConsole.MarkupLine(preamble);
         AnsiConsole.WriteLine();
 
+        var accountLogin = app.Services.GetRequiredService<AccountLogin>();
+        if (!accountLogin.WindowAvailable)
+        {
+            AnsiConsole.MarkupLine(AccountLogin.WindowUnavailableMarkup);
+            return;
+        }
+
         if (!AnsiConsole.Confirm("Proceed to login?", defaultValue: false))
         {
             return;
@@ -63,7 +70,6 @@ public static partial class CommandHandler
 
         AnsiConsole.WriteLine();
 
-        var accountLogin = app.Services.GetRequiredService<AccountLogin>();
         var payload = await accountLogin.LoginAsync(
             (status) =>
             {
