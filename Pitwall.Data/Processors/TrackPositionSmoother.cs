@@ -22,7 +22,8 @@ public sealed class TrackPositionSmoother(IDateTimeProvider dateTimeProvider)
     private static readonly TimeSpan MaxLag = TimeSpan.FromSeconds(3);
 
     // Samples come a quarter of a second or so apart, so a parabola through seven of them spans
-    // a corner; past the newest, a car keeps going only briefly, as the feed should catch up
+    // a corner; past the newest, a car keeps going only briefly, as the feed should catch up.
+    // The fit reaches far enough ahead that a new batch of samples nudges it, so ease into that.
     public static readonly LiveSignalOptions Options = new()
     {
         Points = 7,
@@ -30,6 +31,7 @@ public sealed class TrackPositionSmoother(IDateTimeProvider dateTimeProvider)
         Window = TimeSpan.FromSeconds(10),
         Capacity = 32,
         MaxExtrapolation = TimeSpan.FromSeconds(0.5),
+        Blend = TimeSpan.FromSeconds(0.3),
     };
 
     private readonly LiveSignals _positions = new(Options);

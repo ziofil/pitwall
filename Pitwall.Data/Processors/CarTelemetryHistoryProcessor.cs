@@ -67,6 +67,7 @@ public sealed class CarTelemetryHistoryProcessor(
         Window = TimeSpan.FromSeconds(12),
         Capacity = 48,
         MaxExtrapolation = TimeSpan.FromSeconds(0.5),
+        Blend = TimeSpan.FromSeconds(0.3),
     };
 
     private readonly LiveSignals _live = new(Options);

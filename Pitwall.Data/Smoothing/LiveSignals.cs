@@ -163,11 +163,13 @@ public sealed class LiveSignals(LiveSignalOptions options)
             if (samples.Count > options.Capacity)
                 samples.RemoveRange(0, samples.Count - options.Capacity);
 
-            // Blend from whatever was being shown, from where it was last shown (or from this
-            // sample if it hasn't been shown recently), unless this is a jump to show as-is
+            // Blend from whatever was being shown, from the moment it was last shown, unless this
+            // is a jump to show as-is. If it hasn't been shown lately, nothing would be seen to
+            // jump, so the new curve applies straight away.
             Version? previous = null;
-            var blendStart = series.LastShown > oldest ? series.LastShown : time;
-            if (options.Blend > TimeSpan.Zero && !jump && series.Current is { } current)
+            var shown = series.LastShown > oldest;
+            var blendStart = shown ? series.LastShown : time;
+            if (options.Blend > TimeSpan.Zero && !jump && shown && series.Current is { } current)
             {
                 previous = current;
                 // Versions whose blend has finished by now no longer need the ones before them
@@ -276,15 +278,19 @@ public sealed class LiveSignals(LiveSignalOptions options)
     /// <summary>
     /// The curve through the samples nearest <paramref name="at"/> in its segment, evaluated there.
     /// </summary>
+    /// <remarks>
+    /// A moving least-squares fit: the samples are weighted by how near they are, the weight
+    /// falling smoothly to nothing at the first sample beyond the <see cref="LiveSignalOptions.Points"/>
+    /// nearest. As the moment moves on, samples join and leave the fit with no weight, so the
+    /// value moves continuously. (Fitting the nearest few with equal weights would jump each
+    /// time the nearest few changed.)
+    /// </remarks>
     private void Estimate(Sample[] samples, DateTimeOffset at, Span<double> value)
     {
-        // Before the first sample there's nothing to go on but it
+        // Before the first sample, the curve as it starts
         var index = LastAtOrBefore(samples, at);
         if (index < 0)
-        {
-            samples[0].Value.CopyTo(value);
-            return;
-        }
+            (at, index) = (samples[0].Time, 0);
 
         // The segment shown is the one under way at that moment
         var segment = samples[index].Segment;
@@ -293,46 +299,60 @@ public sealed class LiveSignals(LiveSignalOptions options)
             low--;
         while (high < samples.Length && samples[high].Segment == segment)
             high++;
-
-        // Grow a window of consecutive samples around the moment, nearest first
-        var (first, end) = (index, index + 1);
-        while (end - first < options.Points && (first > low || end < high))
+        var span = samples.AsSpan(low, high - low);
+        if (span.Length == 1)
         {
-            var takeEarlier =
-                end >= high
-                || (first > low && at - samples[first - 1].Time <= samples[end].Time - at);
-            if (takeEarlier)
-                first--;
-            else
-                end++;
+            span[0].Value.CopyTo(value);
+            return;
         }
 
-        var count = end - first;
+        // Past the segment's newest sample, carry on from the curve there in a straight line
+        var newest = span[^1].Time;
+        var beyond =
+            at > newest
+                ? Math.Min((at - newest).TotalSeconds, options.MaxExtrapolation.TotalSeconds)
+                : 0;
+        var origin = at > newest ? newest : at;
+
+        // How far each sample is from the moment, and how far the fit reaches: to the first
+        // sample beyond the nearest few, or a little past the furthest if there aren't more
+        Span<double> distances = stackalloc double[span.Length];
+        for (var i = 0; i < span.Length; i++)
+            distances[i] = Math.Abs((span[i].Time - origin).TotalSeconds);
+        Span<double> sorted = stackalloc double[span.Length];
+        distances.CopyTo(sorted);
+        sorted.Sort();
+        var reach =
+            span.Length > options.Points ? sorted[options.Points] : (sorted[^1] * 1.5) + 1e-3;
+        if (reach <= 0)
+        {
+            span[^1].Value.CopyTo(value);
+            return;
+        }
+
+        // Tricube weights: near 1 close by, easing to 0 at the reach
+        Span<double> weights = stackalloc double[span.Length];
+        var weighted = 0;
+        for (var i = 0; i < span.Length; i++)
+        {
+            var u = distances[i] / reach;
+            weights[i] = u >= 1 ? 0 : Math.Pow(1 - (u * u * u), 3);
+            if (weights[i] > 0)
+                weighted++;
+        }
+
         var degree =
-            count == 1 ? 0
-            : count < 4 ? Math.Min(1, options.Degree)
-            : Math.Min(options.Degree, count - 1);
+            weighted <= 1 ? 0
+            : weighted < 4 ? Math.Min(1, options.Degree)
+            : Math.Min(options.Degree, weighted - 1);
 
-        // Times in seconds from the window's newest sample keep the numbers well conditioned
-        var origin = samples[end - 1].Time;
-        var t = (at - origin).TotalSeconds;
-        var extrapolating = t > 0;
-        if (extrapolating)
-            t = Math.Min(t, options.MaxExtrapolation.TotalSeconds);
-
-        var coefficients = Fit(samples.AsSpan(first, count), origin, degree, value.Length);
+        // Times are in seconds from the moment, so the curve's value there is its constant term
+        // and its slope the next
+        var coefficients = Fit(span, weights, origin, degree, value.Length);
         for (var component = 0; component < value.Length; component++)
         {
             var c = coefficients[component];
-            if (extrapolating)
-            {
-                value[component] = c[0] + ((c.Length > 1 ? c[1] : 0) * t);
-                continue;
-            }
-            var result = 0.0;
-            for (var power = c.Length - 1; power >= 0; power--)
-                result = (result * t) + c[power];
-            value[component] = result;
+            value[component] = c[0] + ((c.Length > 1 ? c[1] : 0) * beyond);
         }
     }
 
@@ -353,11 +373,12 @@ public sealed class LiveSignals(LiveSignalOptions options)
     }
 
     /// <summary>
-    /// A least-squares polynomial per component through the samples, coefficients lowest power
-    /// first, falling back to a lower degree if the samples can't determine this one.
+    /// A weighted least-squares polynomial per component through the samples, coefficients lowest
+    /// power first, falling back to a lower degree if the samples can't determine this one.
     /// </summary>
     private static double[][] Fit(
         ReadOnlySpan<Sample> samples,
+        ReadOnlySpan<double> weights,
         DateTimeOffset origin,
         int degree,
         int dimension
@@ -365,28 +386,32 @@ public sealed class LiveSignals(LiveSignalOptions options)
     {
         for (; degree > 0; degree--)
         {
-            if (Solve(samples, origin, degree, dimension) is { } solved)
+            if (Solve(samples, weights, origin, degree, dimension) is { } solved)
                 return solved;
         }
 
-        // Degree zero: the mean
+        // Degree zero: the weighted mean
         var mean = new double[dimension][];
+        var total = 0.0;
+        foreach (var weight in weights)
+            total += weight;
         for (var component = 0; component < dimension; component++)
         {
             var sum = 0.0;
-            foreach (var sample in samples)
-                sum += sample.Value[component];
-            mean[component] = [sum / samples.Length];
+            for (var i = 0; i < samples.Length; i++)
+                sum += weights[i] * samples[i].Value[component];
+            mean[component] = [sum / total];
         }
         return mean;
     }
 
     /// <summary>
-    /// The normal equations for every component at once, solved by Gaussian elimination, or
-    /// <c>null</c> if they're singular.
+    /// The weighted normal equations for every component at once, solved by Gaussian elimination,
+    /// or <c>null</c> if they're singular.
     /// </summary>
     private static double[][]? Solve(
         ReadOnlySpan<Sample> samples,
+        ReadOnlySpan<double> weights,
         DateTimeOffset origin,
         int degree,
         int dimension
@@ -396,10 +421,13 @@ public sealed class LiveSignals(LiveSignalOptions options)
         var columns = size + dimension;
         var matrix = new double[size, columns];
         Span<double> powers = stackalloc double[(2 * degree) + 1];
-        foreach (var sample in samples)
+        for (var sample = 0; sample < samples.Length; sample++)
         {
-            var x = (sample.Time - origin).TotalSeconds;
-            powers[0] = 1;
+            var weight = weights[sample];
+            if (weight <= 0)
+                continue;
+            var x = (samples[sample].Time - origin).TotalSeconds;
+            powers[0] = weight;
             for (var i = 1; i < powers.Length; i++)
                 powers[i] = powers[i - 1] * x;
             for (var row = 0; row < size; row++)
@@ -407,7 +435,7 @@ public sealed class LiveSignals(LiveSignalOptions options)
                 for (var column = 0; column < size; column++)
                     matrix[row, column] += powers[row + column];
                 for (var component = 0; component < dimension; component++)
-                    matrix[row, size + component] += powers[row] * sample.Value[component];
+                    matrix[row, size + component] += powers[row] * samples[sample].Value[component];
             }
         }
 
