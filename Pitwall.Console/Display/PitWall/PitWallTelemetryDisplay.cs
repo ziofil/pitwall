@@ -84,7 +84,7 @@ public sealed class PitWallTelemetryDisplay(
     // Smoothed values glide between feed updates, so redraw quickly to show the motion; when
     // drawing the traces as an image, its cost sets the pace
     public TimeSpan FrameInterval =>
-        _image.Supported ? _image.FrameInterval : TimeSpan.FromMilliseconds(66);
+        _image.Supported ? _image.FrameInterval : IDisplay.LiveFrameInterval;
 
     public Task PostContentDrawAsync(bool forceDraw) => _image.DrawAsync(forceDraw);
 

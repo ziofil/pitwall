@@ -15,7 +15,7 @@ public sealed class InlineImage(ITerminalImages images)
     /// <summary>Images are rendered no wider or taller than this, in pixels.</summary>
     public const int MaxPixels = 1600;
 
-    private static readonly TimeSpan FastestFrame = TimeSpan.FromMilliseconds(66);
+    private static readonly TimeSpan FastestFrame = IDisplay.LiveFrameInterval;
     private static readonly TimeSpan SlowestFrame = TimeSpan.FromMilliseconds(500);
 
     private string[] _sequence = [];
@@ -29,7 +29,7 @@ public sealed class InlineImage(ITerminalImages images)
     public (int Row, int Column, int Columns, int Rows)? Area { get; private set; }
 
     /// <summary>
-    /// How often the page should redraw: as fast as 15 fps, slower if rendering and sending the
+    /// How often the page should redraw: as fast as 30 fps, slower if rendering and sending the
     /// image takes a large share of each frame.
     /// </summary>
     public TimeSpan FrameInterval

@@ -17,7 +17,7 @@ namespace Pitwall.Console;
 /// are left off.
 /// Terminals with inline graphics get a drawn image with solid lines and real text; others get a
 /// braille-character version. With position smoothing on, cars glide between the feed's roughly
-/// once-a-second updates and the page redraws at ~15 fps.
+/// once-a-second updates and the page redraws at up to 30 fps.
 /// </summary>
 public sealed class PitWallTrackMapDisplay(
     PitWallComponents components,
@@ -37,6 +37,10 @@ public sealed class PitWallTrackMapDisplay(
 {
     private readonly InlineImage _image = new(images);
 
+    // The ring's lap length and the pit loss change in steps (a car sets a lap, a safety car
+    // comes out); glide between them so the whole ring and the rejoin marks don't jump
+    private readonly LiveSignals _ringGlide = LiveSignals.Glide(TimeSpan.FromSeconds(2));
+
     private static readonly Color TrackColour = new(170, 170, 182);
     private static readonly Color RingColour = new(110, 110, 124);
     private static readonly Color OtherCar = new(235, 235, 235);
@@ -50,7 +54,7 @@ public sealed class PitWallTrackMapDisplay(
         !options.Value.EnablePositionSmoothing
             ? TimeSpan.FromMilliseconds(IDisplay.DefaultFrameIntervalMs)
         : _image.Supported ? _image.FrameInterval
-        : TimeSpan.FromMilliseconds(66);
+        : IDisplay.LiveFrameInterval;
 
     internal sealed record CarOnTrack(
         string Number,
@@ -256,7 +260,9 @@ public sealed class PitWallTrackMapDisplay(
             .ToList();
         if (lapTimes.Count == 0)
             return null;
-        var lapSeconds = RaceStrategy.Median(lapTimes);
+        var now = dateTimeProvider.Utc;
+        _ringGlide.Follow("lap", now, RaceStrategy.Median(lapTimes));
+        _ringGlide.TryGet("lap", now, out var lapSeconds);
 
         var lines = timingData.Latest.GetOrderedLines();
         var leader = lines.Keys.FirstOrDefault(x => cars.Any(c => c.Number == x));
@@ -295,11 +301,13 @@ public sealed class PitWallTrackMapDisplay(
             circuitPitLoss,
             trackStatus.Latest?.Status
         );
+        _ringGlide.Follow("pit loss", now, pitLoss.Seconds);
+        _ringGlide.TryGet("pit loss", now, out var pitLossSeconds);
         var rejoins = (context.Team?.DriverNumbers ?? [])
             .Where(x => cars.Any(c => c.Number == x) && lines.GetValueOrDefault(x)?.InPit != true)
             .Select(x => (Number: x, Gap: Gap(x)))
             .Where(x => x.Gap is >= 0)
-            .Select(x => (x.Number, Place(x.Gap!.Value + pitLoss.Seconds, lapSeconds)))
+            .Select(x => (x.Number, Place(x.Gap!.Value + pitLossSeconds, lapSeconds)))
             .ToList();
 
         return new TimeRingLayout(lapSeconds, progress, rejoins, pitLoss);

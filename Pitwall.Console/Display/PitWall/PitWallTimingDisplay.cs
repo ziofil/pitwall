@@ -34,13 +34,14 @@ public sealed class PitWallTimingDisplay(
     private const int ExtraColumnsMinWidth = 114;
     private const int FullNamesMinWidth = 96;
     private const int SidePanelWidth = 46;
+
     // The team panels only come in when the table beside them keeps its extra columns
     private const int SidePanelMinWidth = SidePanelWidth + ExtraColumnsMinWidth;
 
     public Screen Screen => Screen.PitWallTiming;
 
     // Smoothed values glide between feed updates, so redraw quickly to show the motion
-    public TimeSpan FrameInterval => TimeSpan.FromMilliseconds(66);
+    public TimeSpan FrameInterval => IDisplay.LiveFrameInterval;
 
     public Task<IRenderable> GetContentAsync()
     {

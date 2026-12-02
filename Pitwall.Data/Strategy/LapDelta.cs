@@ -13,8 +13,8 @@ public readonly record struct DeltaPoint(double Distance, double Delta);
 /// <param name="SectorEnds">Where the first two sectors end along the best lap, in metres.</param>
 /// <param name="BestSeconds">The best lap's time.</param>
 /// <param name="Live">
-/// The delta now. Not smoothed like <see cref="Points"/>, as averaging over the track behind
-/// would make it lag.
+/// The delta now. Not averaged over the track like <see cref="Points"/>, which would make it
+/// lag, but eased over a fraction of a second when an official sector time corrects it.
 /// </param>
 public sealed record LapDeltaTrace(
     IReadOnlyList<DeltaPoint> Points,
@@ -36,8 +36,17 @@ public sealed record LapDeltaTrace(
 /// and in between it's interpolated from the telemetry.
 /// </para>
 /// </summary>
-public sealed class LapDelta(TimingDataProcessor timingData, CarTelemetryHistoryProcessor telemetry)
+public sealed class LapDelta(
+    TimingDataProcessor timingData,
+    CarTelemetryHistoryProcessor telemetry,
+    IDateTimeProvider dateTimeProvider
+)
 {
+    // When a sector time comes in, the lap is placed against the best one afresh, which moves the
+    // delta by hundredths: ease into the corrected value rather than jumping. A tenth or more is
+    // a different lap, so shows at once.
+    private readonly LiveSignals _live = LiveSignals.Glide(TimeSpan.FromSeconds(0.4), jump: 0.1);
+
     /// <summary>
     /// Deltas bigger than this aren't a push lap (a cool-down lap, or traffic), so aren't shown.
     /// </summary>
@@ -51,6 +60,19 @@ public sealed class LapDelta(TimingDataProcessor timingData, CarTelemetryHistory
     /// (in the pits, on an out lap, or too far off its best) or there's no best lap to compare.
     /// </summary>
     public LapDeltaTrace? Trace(string driverNumber)
+    {
+        var trace = RawTrace(driverNumber);
+        if (trace is null)
+        {
+            _live.Reset(driverNumber);
+            return null;
+        }
+        var now = dateTimeProvider.Utc;
+        _live.Follow(driverNumber, now, trace.Live);
+        return _live.TryGet(driverNumber, now, out var live) ? trace with { Live = live } : trace;
+    }
+
+    private LapDeltaTrace? RawTrace(string driverNumber)
     {
         var line = timingData.Latest.Lines.GetValueOrDefault(driverNumber);
         if (line is null || line.InPit == true || line.Retired == true || line.Stopped == true)
