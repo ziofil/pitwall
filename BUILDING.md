@@ -50,4 +50,8 @@ dotnet run --project gen/Pitwall.CodeGenerator -- circuits
 # The README screenshots in docs/images, rendered from a recorded session at a given lap,
 # optionally following a team (by default the leading one)
 dotnet run --project gen/Pitwall.CodeGenerator -- screenshots "Sample Data/2026_Mexico_City_Race" 55 "Red Bull Racing"
+
+# The README animations in docs/images (track, timing, telemetry and delta, or the ones named),
+# played from the sample data a frame at a time at 50 fps. Needs FFmpeg.
+dotnet run --project gen/Pitwall.CodeGenerator -- animations
 ```

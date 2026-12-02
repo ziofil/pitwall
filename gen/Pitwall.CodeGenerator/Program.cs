@@ -25,9 +25,14 @@ switch (task)
         );
         await Terminal.OutLineAsync("Finished rendering screenshots");
         break;
+    case "animations":
+        await Terminal.OutLineAsync("Rendering animations");
+        await new Animations().RenderAsync(repositoryRoot, args[1..]);
+        await Terminal.OutLineAsync("Finished rendering animations");
+        break;
     default:
         await Terminal.OutLineAsync(
-            "Usage: dotnet run --project gen/Pitwall.CodeGenerator -- [schema | circuits | screenshots <recording folder> <lap> [team]]"
+            "Usage: dotnet run --project gen/Pitwall.CodeGenerator -- [schema | circuits | screenshots <recording folder> <lap> [team] | animations [name...]]"
         );
         break;
 }

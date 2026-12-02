@@ -11,6 +11,7 @@ The layouts follow what you can see of real pit walls: the black FIA timing moni
 ## Contents
 
 - [The pages](#the-pages)
+- [Live between the updates](#live-between-the-updates)
 - [Install](#install)
 - [Getting started](#getting-started)
 - [Keys](#keys)
@@ -53,9 +54,36 @@ All screenshots are from the 2026 Mexico City Grand Prix, lap 56 of 71, followin
 
 A few things worth knowing:
 
-- **Smooth numbers.** The feed updates gaps every few seconds and car positions about once a second. Pitwall buffers the updates, fits a curve through them and redraws at about 15 frames a second, so cars glide and gaps count smoothly instead of jumping. Real jumps, like a pit stop, still show as jumps.
+- **Smooth numbers.** Cars glide, gaps count and the telemetry cursor sweeps between the feed's updates instead of jumping: see [Live between the updates](#live-between-the-updates).
 - **Pit loss.** The strategy page starts from the circuit's typical pit loss, switches to the time actually lost in this session's stops once there are some (comparing in- and out-laps with cars that stayed out on the same laps, so it still works when conditions change), and uses the much smaller safety car and VSC values when one is out.
 - **Delay.** TV broadcasts run 30 to 60 seconds behind the live feed. The easy way to match them: press <kbd>Space</kbd> the moment the lights go out on your TV (or a qualifying session or restart goes green), and Pitwall sets the delay so it's at that start too. Or press <kbd>D</kbd> and type a delay: milliseconds (`34600`), seconds (`34.6s`) or minutes and seconds (`0:34.6`), then <kbd>Enter</kbd>. The header shows it, highlighted for a moment after you change it.
+
+## Live between the updates
+
+The live timing feed arrives in bursts: each car's gaps every few seconds, positions and telemetry a few times a second, all a little late and unevenly spaced. Drawn as they come, cars teleport and numbers jump. Pitwall treats every live value the same way instead. It keeps each one's latest samples and, for every frame, fits a curve through the samples around the moment being drawn and reads the value off it. That moment trails the newest data by a second and a half, so the curve is nearly always interpolating between real samples rather than guessing ahead.
+
+- The fit is a moving least-squares polynomial: nearby samples count most, and each one fades in and out of the fit as time moves on, so values move continuously from frame to frame.
+- When a new sample bends the curve, the value eases onto the new one over a fraction of a second rather than snapping.
+- Real jumps stay jumps, at the moment they happened: a pit stop in a gap, or the lap distance starting again from zero at the line.
+- Values worked out from other data that change in steps (the lap ring's lap length, the pit loss behind the rejoin marks, the Δ BEST correcting at each sector line) glide from one step to the next.
+
+Pages that show live values redraw at up to 30 frames a second. These clips are played from the recordings in `Sample Data` at 50 frames a second.
+
+**Track.** Every car glides around the circuit and the lap ring.
+
+![Cars moving round the lap ring and the circuit map during the 2026 Mexico City Grand Prix](docs/images/track.gif)
+
+**Timing.** Gaps and intervals count between the timing loops.
+
+![Gaps and intervals changing on the timing monitor](docs/images/timing.gif)
+
+**Telemetry.** Live values and the cursor on the traces move with the car.
+
+![Live telemetry for both Red Bull Racing cars](docs/images/telemetry.gif)
+
+**Δ BEST in qualifying.** Both McLarens on their final laps in Q3 at the 2026 United States Grand Prix, against their best laps.
+
+![The live delta to each car's best lap in qualifying](docs/images/delta.gif)
 
 ## Install
 

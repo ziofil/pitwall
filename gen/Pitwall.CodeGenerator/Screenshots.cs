@@ -20,8 +20,8 @@ namespace Pitwall.CodeGenerator;
 /// </summary>
 public sealed class Screenshots
 {
-    private const int Columns = 160;
-    private const int Rows = 45;
+    internal const int Columns = 160;
+    internal const int Rows = 45;
     private const float FontSize = 26;
     private const string ModelFile = "ggml-large-v3-turbo-q5.bin";
 
@@ -29,7 +29,7 @@ public sealed class Screenshots
     private static readonly SKColor DefaultBackground = SKColor.Parse("0b0b0e");
 
     /// <summary>Stands in for the terminal: reports image support and keeps the last image.</summary>
-    private sealed class CapturingImages(int cellWidth, int cellHeight) : ITerminalImages
+    internal sealed class CapturingImages(int cellWidth, int cellHeight) : ITerminalImages
     {
         public SKImage? Last { get; private set; }
 
@@ -49,42 +49,29 @@ public sealed class Screenshots
         }
     }
 
+    /// <summary>A terminal of <see cref="Columns"/> by <see cref="Rows"/> cells drawn in this font size.</summary>
+    internal sealed class Canvas : IDisposable
+    {
+        public Canvas(float fontSize)
+        {
+            Font = new SKFont(MonospaceTypeface(), fontSize);
+            CellWidth = (int)Math.Ceiling(Font.MeasureText("M"));
+            CellHeight = (int)Math.Ceiling(fontSize * 1.3f);
+            Images = new CapturingImages(CellWidth, CellHeight);
+        }
+
+        public SKFont Font { get; }
+        public int CellWidth { get; }
+        public int CellHeight { get; }
+        public CapturingImages Images { get; }
+
+        public void Dispose() => Font.Dispose();
+    }
+
     public async Task RenderAsync(string repositoryRoot, string session, int lap, string? team)
     {
-        using var font = new SKFont(MonospaceTypeface(), FontSize);
-        var cellWidth = (int)Math.Ceiling(font.MeasureText("M"));
-        var cellHeight = (int)Math.Ceiling(FontSize * 1.3f);
-        var images = new CapturingImages(cellWidth, cellHeight);
-
-        // A fresh data directory, with the transcription model from Pitwall's own data directory
-        // linked in if it has been downloaded, so the Comms page can show transcribed radio
-        var dataDirectory = Path.Join(Path.GetTempPath(), $"pitwall-shots-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(Path.Join(dataDirectory, "models"));
-        var model = Path.Join(new ConsoleOptions().DataDirectory, "models", ModelFile);
-        if (File.Exists(model))
-            File.CreateSymbolicLink(Path.Join(dataDirectory, "models", ModelFile), model);
-        else
-            await Terminal.OutLineAsync(
-                $"  No transcription model at {model}: radio won't be transcribed"
-            );
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(
-                new Dictionary<string, string?> { ["DataDirectory"] = dataDirectory }
-            )
-            .Build();
-        var services = new ServiceCollection()
-            .AddLogging(x => x.AddProvider(NullLoggerProvider.Instance))
-            .AddLiveTiming(configuration)
-            .Configure<ConsoleOptions>(configuration)
-            .AddSingleton<State>()
-            .AddDisplays()
-            .AddInputHandlers()
-            .AddSingleton<AccountLogin>()
-            // Needed to create the other screens and key handlers, but never asked anything here
-            .AddSingleton<TerminalInfoProvider>()
-            .AddSingleton<Pitwall.Console.Audio.AudioPlayer>()
-            .AddSingleton<ITerminalImages>(images)
-            .BuildServiceProvider();
+        using var canvas = new Canvas(FontSize);
+        var services = await BuildServicesAsync(canvas.Images, linkModel: true);
 
         var lapCount = services.GetRequiredService<LapCountProcessor>();
         SessionReplay.Replay(services, session, () => lapCount.Latest.CurrentLap > lap);
@@ -98,8 +85,6 @@ public sealed class Screenshots
 
         var outputDirectory = Path.Join(repositoryRoot, "docs/images");
         Directory.CreateDirectory(outputDirectory);
-        var displays = services.GetServices<IDisplay>().ToList();
-        var handlers = services.GetServices<IInputHandler>().ToList();
 
         // Transcribe the team's radio before drawing the Comms page; it runs on this machine, so
         // it takes a little while per message
@@ -120,35 +105,92 @@ public sealed class Screenshots
 
         foreach (var (screen, name) in PitWallComponents.Pages)
         {
-            state.CurrentScreen = screen;
-            state.CursorOffset = 0;
-            var display = displays.Single(x => x.Screen == screen);
-            var content = await display.GetContentAsync();
-
-            var page = new Layout("Root").SplitRows(
-                new Layout("Content", content),
-                new Layout("Footer", Footer(handlers, state)).Size(1)
-            );
-            // Pages that draw an image keep it in a private field; find where it goes
-            var inline =
-                display
-                    .GetType()
-                    .GetField("_image", BindingFlags.NonPublic | BindingFlags.Instance)
-                    ?.GetValue(display) as InlineImage;
-            var area = inline?.Area;
-
-            using var screenshot = Draw(
-                page,
-                font,
-                cellWidth,
-                cellHeight,
-                area is null ? null : (area.Value, images.Last!)
-            );
+            using var screenshot = await RenderPageAsync(services, canvas, screen);
             using var data = screenshot.Encode(SKEncodedImageFormat.Png, 100);
             var path = Path.Join(outputDirectory, $"{name.ToLowerInvariant()}.png");
             await File.WriteAllBytesAsync(path, data.ToArray());
             await Terminal.OutLineAsync($"  Wrote {Path.GetRelativePath(repositoryRoot, path)}");
         }
+    }
+
+    /// <summary>
+    /// The app's services against a fresh data directory, drawing images into
+    /// <paramref name="images"/>, with <paramref name="clock"/> as the session clock if given.
+    /// </summary>
+    /// <param name="linkModel">
+    /// Link in the transcription model from Pitwall's own data directory, if it has been
+    /// downloaded, so the Comms page can show transcribed radio.
+    /// </param>
+    internal static async Task<ServiceProvider> BuildServicesAsync(
+        CapturingImages images,
+        bool linkModel,
+        IDateTimeProvider? clock = null
+    )
+    {
+        var dataDirectory = Path.Join(Path.GetTempPath(), $"pitwall-shots-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Join(dataDirectory, "models"));
+        var model = Path.Join(new ConsoleOptions().DataDirectory, "models", ModelFile);
+        if (linkModel && File.Exists(model))
+            File.CreateSymbolicLink(Path.Join(dataDirectory, "models", ModelFile), model);
+        else if (linkModel)
+            await Terminal.OutLineAsync(
+                $"  No transcription model at {model}: radio won't be transcribed"
+            );
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?> { ["DataDirectory"] = dataDirectory }
+            )
+            .Build();
+        var services = new ServiceCollection()
+            .AddLogging(x => x.AddProvider(NullLoggerProvider.Instance))
+            .AddLiveTiming(configuration)
+            .Configure<ConsoleOptions>(configuration)
+            .AddSingleton<State>()
+            .AddDisplays()
+            .AddInputHandlers()
+            .AddSingleton<AccountLogin>()
+            // Needed to create the other screens and key handlers, but never asked anything here
+            .AddSingleton<TerminalInfoProvider>()
+            .AddSingleton<Pitwall.Console.Audio.AudioPlayer>()
+            .AddSingleton<ITerminalImages>(images);
+        if (clock is not null)
+            services.AddSingleton(clock);
+        return services.BuildServiceProvider();
+    }
+
+    /// <summary>The page as the app draws it now, with its key hints line and any image.</summary>
+    internal static async Task<SKImage> RenderPageAsync(
+        IServiceProvider services,
+        Canvas canvas,
+        Screen screen
+    )
+    {
+        var state = services.GetRequiredService<State>();
+        state.CurrentScreen = screen;
+        state.CursorOffset = 0;
+        var display = services.GetServices<IDisplay>().Single(x => x.Screen == screen);
+        var handlers = services.GetServices<IInputHandler>().ToList();
+        var content = await display.GetContentAsync();
+
+        var page = new Layout("Root").SplitRows(
+            new Layout("Content", content),
+            new Layout("Footer", Footer(handlers, state)).Size(1)
+        );
+        // Pages that draw an image keep it in a private field; find where it goes
+        var inline =
+            display
+                .GetType()
+                .GetField("_image", BindingFlags.NonPublic | BindingFlags.Instance)
+                ?.GetValue(display) as InlineImage;
+        var area = inline?.Area;
+
+        return Draw(
+            page,
+            canvas.Font,
+            canvas.CellWidth,
+            canvas.CellHeight,
+            area is null ? null : (area.Value, canvas.Images.Last!)
+        );
     }
 
     /// <summary>The key hints line, as the app draws it under every page.</summary>
