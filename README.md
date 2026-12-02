@@ -1,13 +1,13 @@
 <!-- omit in toc -->
 # Pitwall
 
-**See an F1 session the way a team does.** Pick a team, and Pitwall turns the official live timing feed into a set of pit wall screens built around that team's two cars, in your terminal: the timing monitor, a strategist's view, engineer-style telemetry, a track display and the radio.
+**F1 pit wall screens for the team you follow, in your terminal.** Pick a team, and Pitwall turns F1's live timing feed into a set of pages built around that team's two cars: timing, strategy, telemetry, a track map and the radio.
 
 And it all moves smoothly. The feed arrives in bursts, but cars glide round the track, gaps count up and down and the telemetry cursor sweeps along the lap in between, instead of jumping each time an update lands ([how](#live-between-the-updates)).
 
 ![The timing monitor during the 2026 Mexico City Grand Prix, following Red Bull Racing](docs/images/timing.gif)
 
-The layouts follow what you can see of real pit walls: the black FIA timing monitor with its purple, green and yellow sectors, race traces, waveform telemetry, and the lap ring and track map on team screens. Everything is computed from the public live timing feed. Teams' private data, such as tyre temperatures, fuel and energy, isn't available to anyone outside the team, so Pitwall shows what can be worked out from what F1 publishes.
+The pages are styled after the screens seen on TV and in pit lane photos: a black timing monitor with purple, green and yellow sectors, race traces, waveform telemetry, and a lap ring next to a track map. Everything on them is worked out from F1's live timing feed. Teams' own data, such as tyre temperatures, fuel and energy, isn't in the feed, so Pitwall can't show it.
 
 <!-- omit in toc -->
 ## Contents
@@ -29,7 +29,7 @@ Every page follows the team you picked, and its two cars are marked in the team 
 
 | | Page | What's on it |
 | --- | --- | --- |
-| `1` | **Timing** | A faithful copy of the official timing monitor: positions, gaps and intervals, last laps, sector times in purple (session best), green (personal best) and yellow, the session-best sectors under the headers, and the clocks in yellow along the bottom. In qualifying and practice, a live **Δ BEST** column shows each car on a push lap against its own best lap, updating smoothly: purple on course for the fastest lap of all, green ahead of its best, yellow behind. |
+| `1` | **Timing** | A timing monitor: positions, gaps and intervals, last laps, sector times in purple (session best), green (personal best) and yellow, the session-best sectors under the headers, and the clocks in yellow along the bottom. In qualifying and practice, a live **Δ BEST** column shows each car on a push lap against its own best lap, updating smoothly: purple on course for the fastest lap of all, green ahead of its best, yellow behind. |
 | `2` | **Strategy** | A race trace: how many seconds each car is ahead of or behind a car lapping at the field's median pace, plotted at every sector, with every car in its team colour (each team's second car dashed) and the team's cars and their nearest rivals highlighted. Rising lines are lapping faster than the field, a sharp drop is a pit stop (marked with a dot in the new tyre's colour), and the distance between two lines is the gap between those cars. Safety cars, virtual safety cars and red flags are shaded. For each car: tyre and stint age, pace and degradation per lap, the gaps ahead and behind with their trend, where it would rejoin if it pitted now, rivals within undercut range, and its pit stops. In qualifying and practice, the race trace gives way to the lap delta: each of the team's cars' lap in progress against its own best, faster upwards, the line coloured by mini sector, with the live delta large above it. |
 | `3` | **Telemetry** | Waveform traces for both cars against lap distance (speed, throttle, brake, gear, RPM and DRS), the current lap drawn over the previous one, with live values and the best speeds through each speed trap. |
 | `4` | **Track** | A lap ring next to the circuit map. In races the ring is one lap in time: the leader at the top and every car behind it by its gap, with marks showing where the team's cars would rejoin if they pitted now, using the pit loss for the track status (much smaller under a safety car or VSC). In other sessions it shows where each car is around the lap. The latest race control messages are inside the ring. Drawn as a real image in terminals that support inline graphics (iTerm2, Kitty, WezTerm, Ghostty and others), and with text characters everywhere else. |
@@ -49,8 +49,8 @@ These screenshots, and the timing monitor above, are from the 2026 Mexico City G
 A few things worth knowing:
 
 - **Smooth numbers.** Cars glide, gaps count and the telemetry cursor sweeps between the feed's updates instead of jumping: see [Live between the updates](#live-between-the-updates).
-- **Pit loss.** The strategy page starts from the circuit's typical pit loss, switches to the time actually lost in this session's stops once there are some (comparing in- and out-laps with cars that stayed out on the same laps, so it still works when conditions change), and uses the much smaller safety car and VSC values when one is out.
-- **Delay.** TV broadcasts run 30 to 60 seconds behind the live feed. The easy way to match them: press <kbd>Space</kbd> the moment the lights go out on your TV (or a qualifying session or restart goes green), and Pitwall sets the delay so it's at that start too. Or press <kbd>D</kbd> and type a delay: milliseconds (`34600`), seconds (`34.6s`) or minutes and seconds (`0:34.6`), then <kbd>Enter</kbd>. The header shows it, highlighted for a moment after you change it.
+- **Pit loss.** The strategy page starts from the circuit's typical pit loss, switches to the time actually lost in this session's stops once there are some (comparing in- and out-laps with cars that stayed out on the same laps, so a change in conditions affects both sides of the comparison), and uses the much smaller safety car and VSC values when one is out.
+- **Delay.** TV broadcasts and streams usually run behind the live feed. The easy way to match them: press <kbd>Space</kbd> the moment the lights go out on your TV (or a qualifying session or restart goes green), and Pitwall sets the delay so it's at that start too. Or press <kbd>D</kbd> and type a delay: milliseconds (`34600`), seconds (`34.6s`) or minutes and seconds (`0:34.6`), then <kbd>Enter</kbd>. The header shows it, highlighted for a moment after you change it.
 
 ## Live between the updates
 
@@ -145,7 +145,7 @@ Since the 2025 Dutch Grand Prix, F1 only publishes some live data to logged-in F
 
 Replays of recorded sessions include everything, without an account. Downloading past sessions from F1's archive needs one, as does the weekend's timetable on the launch screen.
 
-To log in, choose **F1 TV account** in the menu and press <kbd>Enter</kbd>, or run `pitwall login`. A window opens on the F1 login page; once you've signed in, Pitwall picks up the session token and saves it in its config file. Your password is never seen or stored. Tokens last about a week; the menu tells you when yours has expired. To log in with a different account or after changing your password, choose **Log in again** on the same screen (once per run), or run `pitwall logout`.
+To log in, choose **F1 TV account** in the menu and press <kbd>Enter</kbd>, or run `pitwall login`. A window opens on the F1 login page; once you've signed in, Pitwall picks up the session token and saves it in its config file. Pitwall keeps only that token, not your password. Tokens last about a week; the menu tells you when yours has expired. To log in with a different account or after changing your password, choose **Log in again** on the same screen (once per run), or run `pitwall logout`.
 
 If the login window doesn't work on your system, you can copy the token yourself: log in at [account.formula1.com](https://account.formula1.com/#/en/login), open your browser's developer tools, copy the value of the `login-session` cookie for `formula1.com`, and add it to the config file:
 
