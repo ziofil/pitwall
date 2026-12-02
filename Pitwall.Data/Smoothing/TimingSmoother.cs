@@ -3,8 +3,8 @@ namespace Pitwall.Data;
 /// <summary>
 /// Continuous versions of each car's gap to the leader and interval to the car ahead. The feed
 /// updates these as cars pass timing loops around the lap, so on their own they jump every
-/// second or so; this buffers the updates and interpolates between them with a
-/// <see cref="SignalSmoother"/>. Values are evaluated <see cref="RenderLag"/> behind the session
+/// second or so; this buffers the updates and interpolates between them as
+/// <see cref="LiveSignals"/>. Values are evaluated <see cref="RenderLag"/> behind the session
 /// clock, so they are mostly interpolated rather than predicted. Consumes the same TimingData
 /// feed as <see cref="TimingDataProcessor"/>.
 /// </summary>
@@ -18,12 +18,17 @@ public sealed class TimingSmoother(IDateTimeProvider dateTimeProvider) : IProces
     // The feed updates each car's gaps about every 4 seconds (90% within 6), so follow the trend
     // for up to 6 seconds past the newest update, and ease on to the corrected curve over a
     // second when the next update arrives.
-    private readonly SignalSmoother _smoother = new(
-        window: TimeSpan.FromSeconds(30),
-        maxExtrapolation: TimeSpan.FromSeconds(6),
-        resetThreshold: 2.0,
-        blend: TimeSpan.FromSeconds(1)
-    );
+    public static readonly LiveSignalOptions Options = new()
+    {
+        Points = 6,
+        Degree = 2,
+        Window = TimeSpan.FromSeconds(30),
+        MaxExtrapolation = TimeSpan.FromSeconds(6),
+        Discontinuity = 2.0,
+        Blend = TimeSpan.FromSeconds(1),
+    };
+
+    private readonly LiveSignals _smoother = new(Options);
 
     public TimingDataPoint Latest { get; private set; } = new();
 

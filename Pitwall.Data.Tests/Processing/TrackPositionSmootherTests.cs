@@ -83,7 +83,11 @@ public class TrackPositionSmootherTests
 
         // Assert: it sweeps forward at real time (1500, 2000, 2500), slows once it's well ahead of
         // where it aims to be, then holds at the newest sample (3000), never overrunning it.
-        Assert.Equal([1500, 2000, 2500, 2938, 3000], xs.Select(x => Math.Round(x)));
+        Assert.Equal(
+            [1500, 2000, 2500, 2937.5, 3000],
+            xs,
+            (expected, actual) => Math.Abs(expected - actual) < 1e-6
+        );
     }
 
     [Fact]

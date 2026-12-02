@@ -56,23 +56,33 @@ public sealed class CarTelemetryHistoryProcessor(
     // Samples further apart than this are treated as a gap in the feed, not integrated across.
     private static readonly TimeSpan MaxSampleGap = TimeSpan.FromSeconds(2);
 
-    // The live values are fitted through this many samples nearest the moment shown
-    private const int FitPoints = 4;
+    // The live values: a line through the four samples nearest the moment shown (car data comes
+    // about four times a second), each lap a segment of its own as distance starts again from
+    // zero. Channels, in order: distance, elapsed, speed, RPM, throttle, then the ones that step
+    // rather than glide: gear, brake, DRS.
+    public static readonly LiveSignalOptions Options = new()
+    {
+        Points = 4,
+        Degree = 1,
+        Window = TimeSpan.FromSeconds(12),
+        Capacity = 48,
+        MaxExtrapolation = TimeSpan.FromSeconds(0.5),
+    };
 
-    // Recent samples kept for the live values: comfortably more than the render delay covers
-    private const int RecentCapacity = 48;
+    private readonly LiveSignals _live = new(Options);
 
     private sealed class DriverState
     {
         public readonly List<TelemetryLap> Completed = [];
 
-        // The newest samples with their feed time and lap, across lap boundaries
-        public readonly List<(DateTimeOffset Utc, int Lap, TelemetrySample Sample)> Recent = [];
         public List<TelemetrySample> Current = [];
         public int CurrentLap;
         public DateTimeOffset LapStartUtc;
         public DateTimeOffset LastUtc;
         public double Distance;
+
+        // The next live sample starts a lap: its distance drops back to zero
+        public bool LiveLapStart;
     }
 
     private readonly ConcurrentDictionary<string, DriverState> _drivers = new();
@@ -115,64 +125,48 @@ public sealed class CarTelemetryHistoryProcessor(
     public bool TryGetLive(string driverNumber, out TelemetrySample sample)
     {
         sample = default;
-        if (!_drivers.TryGetValue(driverNumber, out var state))
-            return false;
-        if (_cursor.Advance() is not { } at)
+        if (!_drivers.ContainsKey(driverNumber) || _cursor.Advance() is not { } at)
             return false;
 
-        (DateTimeOffset Utc, int Lap, TelemetrySample Sample)[] recent;
-        lock (state)
-            recent = [.. state.Recent];
-        if (recent.Length == 0)
+        Span<double> smooth = stackalloc double[8];
+        Span<double> step = stackalloc double[8];
+        if (!_live.TryGet(driverNumber, at, smooth) || !_live.TryGetHeld(driverNumber, at, step))
             return false;
 
-        // The newest sample at or before the moment shown, for the step channels; the fit only
-        // uses samples from the same lap, as distance starts again from zero each lap
-        var index = Math.Max(0, Array.FindLastIndex(recent, x => x.Utc <= at));
-        var (_, lap, step) = recent[index];
-        var nearest = recent
-            .Where(x => x.Lap == lap)
-            .OrderBy(x => (x.Utc - at).Duration())
-            .Take(FitPoints)
-            .ToArray();
-        double Fit(Func<TelemetrySample, double> value) => FitAt(nearest, at, value);
-
-        sample = step with
-        {
-            Elapsed = TimeSpan.FromSeconds(Math.Max(0, Fit(x => x.Elapsed.TotalSeconds))),
-            Speed = (int)Math.Round(Fit(x => x.Speed)),
-            Rpm = (int)Math.Round(Fit(x => x.Rpm)),
-            Throttle = (int)Math.Clamp(Math.Round(Fit(x => x.Throttle)), 0, 100),
-            Distance = Math.Max(0, Fit(x => x.Distance)),
-        };
+        sample = new TelemetrySample(
+            Distance: Math.Max(0, smooth[0]),
+            Elapsed: TimeSpan.FromSeconds(Math.Max(0, smooth[1])),
+            Speed: (int)Math.Round(smooth[2]),
+            Rpm: (int)Math.Round(smooth[3]),
+            Gear: (int)step[5],
+            Throttle: (int)Math.Clamp(Math.Round(smooth[4]), 0, 100),
+            Brake: (int)step[6],
+            DrsOpen: step[7] > 0
+        );
         return true;
     }
 
-    /// <summary>A straight line fitted through the samples, evaluated at the given time.</summary>
-    private static double FitAt(
-        (DateTimeOffset Utc, int Lap, TelemetrySample Sample)[] samples,
-        DateTimeOffset at,
-        Func<TelemetrySample, double> value
-    )
-    {
-        // Time measured from the moment shown, so the line's intercept is the value then
-        double n = samples.Length,
-            st = 0,
-            st2 = 0,
-            sv = 0,
-            stv = 0;
-        foreach (var (utc, _, sample) in samples)
-        {
-            var t = (utc - at).TotalSeconds;
-            var v = value(sample);
-            (st, st2, sv, stv) = (st + t, st2 + (t * t), sv + v, stv + (t * v));
-        }
-        var denominator = (n * st2) - (st * st);
-        if (Math.Abs(denominator) < 1e-9)
-            return sv / n;
-        var slope = ((n * stv) - (st * sv)) / denominator;
-        return (sv - (slope * st)) / n;
-    }
+    private void AddLive(
+        string driverNumber,
+        DateTimeOffset utc,
+        TelemetrySample sample,
+        bool lapStart
+    ) =>
+        _live.Add(
+            driverNumber,
+            utc,
+            [
+                sample.Distance,
+                sample.Elapsed.TotalSeconds,
+                sample.Speed,
+                sample.Rpm,
+                sample.Throttle,
+                sample.Gear,
+                sample.Brake,
+                sample.DrsOpen ? 1 : 0,
+            ],
+            lapStart
+        );
 
     /// <summary>
     /// Closes the lap in progress and starts the next at <paramref name="start"/>. Samples of the
@@ -212,17 +206,18 @@ public sealed class CarTelemetryHistoryProcessor(
                 );
             Prune(driverNumber, state);
 
-            // The live values fit through recent samples of one lap, so relabel the moved ones
-            for (var i = 0; i < state.Recent.Count; i++)
+            // The live values already have the moved samples as the closing lap's: add them
+            // again, as the new lap's
+            if (moved.Count > 0)
             {
-                var (utc, recentLap, sample) = state.Recent[i];
-                if (recentLap == state.CurrentLap && utc >= start)
-                {
-                    var rebased = moved.FirstOrDefault(x => x.Elapsed == utc - start);
-                    state.Recent[i] = (utc, lap, rebased == default ? sample : rebased);
-                }
+                _live.Reset(driverNumber);
+                foreach (var sample in closing.TakeLast(Options.Capacity))
+                    AddLive(driverNumber, state.LapStartUtc + sample.Elapsed, sample, false);
+                for (var i = 0; i < moved.Count; i++)
+                    AddLive(driverNumber, start + moved[i].Elapsed, moved[i], i == 0);
             }
         }
+        state.LiveLapStart = moved.Count == 0;
         state.Current = moved;
         state.CurrentLap = lap;
         state.LapStartUtc = start;
@@ -259,7 +254,9 @@ public sealed class CarTelemetryHistoryProcessor(
     /// </summary>
     private TelemetryLap? BestOf(string driverNumber, List<TelemetryLap> laps)
     {
-        var best = timingData.Latest.Lines.GetValueOrDefault(driverNumber)?.BestLapTime.ToTimeSpan();
+        var best = timingData
+            .Latest.Lines.GetValueOrDefault(driverNumber)
+            ?.BestLapTime.ToTimeSpan();
         return best is null
             ? null
             : laps.Where(x => x.Duration is { } d && (d - best.Value).Duration() < BestLapMatch)
@@ -325,7 +322,9 @@ public sealed class CarTelemetryHistoryProcessor(
         {
             // The first sample of a lap: the distance covered since the line
             state.Distance =
-                (channels.Speed ?? 0) / 3.6 * Math.Min(MaxSampleGap.TotalSeconds, (utc - state.LapStartUtc).TotalSeconds);
+                (channels.Speed ?? 0)
+                / 3.6
+                * Math.Min(MaxSampleGap.TotalSeconds, (utc - state.LapStartUtc).TotalSeconds);
         }
 
         state.LastUtc = utc;
@@ -340,8 +339,7 @@ public sealed class CarTelemetryHistoryProcessor(
             DrsOpen: channels.Drs is 10 or 12 or 14
         );
         state.Current.Add(sample);
-        state.Recent.Add((utc, lap, sample));
-        if (state.Recent.Count > RecentCapacity)
-            state.Recent.RemoveAt(0);
+        AddLive(driverNumber, utc, sample, state.LiveLapStart);
+        state.LiveLapStart = false;
     }
 }
