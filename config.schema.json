@@ -40,6 +40,10 @@
     "enablePositionSmoothing": {
       "type": "boolean",
       "description": "Whether car positions on the track page glide between updates by fitting a line to\nrecent samples, rather than jumping to each raw sample as it arrives. The smoothed dot\nlags live slightly so it can be fitted from the samples around it.\nDefaults to \u003Csee langword=\u0022true\u0022 /\u003E."
+    },
+    "frameRate": {
+      "type": "integer",
+      "description": "How many times a second pages showing live values (cars, gaps, telemetry, the lap delta)\nredraw at most, so they move smoothly between the feed\u0027s updates. Higher is smoother, at\nthe cost of more CPU and more output for the terminal to draw; pages drawing images slow\ndown by themselves when frames take too long.\nDefaults to 30."
     }
   }
 }

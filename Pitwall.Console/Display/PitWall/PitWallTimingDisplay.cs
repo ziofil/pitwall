@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Pitwall.Data;
 using Spectre.Console;
 using Spectre.Console.Rendering;
@@ -22,7 +23,8 @@ public sealed class PitWallTimingDisplay(
     TimingAppDataProcessor timingAppData,
     RaceControlMessageProcessor raceControl,
     IDateTimeProvider dateTimeProvider,
-    LapDelta lapDelta
+    LapDelta lapDelta,
+    IOptions<ConsoleOptions> options
 ) : IDisplay
 {
     private const string Cyan = "#33ccff";
@@ -41,7 +43,7 @@ public sealed class PitWallTimingDisplay(
     public Screen Screen => Screen.PitWallTiming;
 
     // Smoothed values glide between feed updates, so redraw quickly to show the motion
-    public TimeSpan FrameInterval => IDisplay.LiveFrameInterval;
+    public TimeSpan FrameInterval => options.Value.LiveFrameInterval();
 
     public Task<IRenderable> GetContentAsync()
     {

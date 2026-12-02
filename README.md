@@ -61,7 +61,7 @@ The live timing feed arrives in bursts: each car's gaps every few seconds, posit
 - Real jumps stay jumps, at the moment they happened: a pit stop in a gap, or the lap distance starting again from zero at the line.
 - Values worked out from other data that change in steps (the lap ring's lap length, the pit loss behind the rejoin marks, the Δ BEST correcting at each sector line) glide from one step to the next.
 
-Pages that show live values redraw at up to 30 frames a second. These clips are played from the recordings in `Sample Data` at 50 frames a second, like the timing monitor at the top: there, gaps and intervals count between the timing loops.
+Pages that show live values redraw at up to 30 frames a second, or as many as you set in **Settings**. These clips are played from the recordings in `Sample Data` at 50 frames a second, like the timing monitor at the top: there, gaps and intervals count between the timing loops.
 
 **Track.** Every car glides around the lap ring and the circuit map, with the latest race control messages inside the ring.
 
@@ -171,6 +171,7 @@ Settings can also come from the `config.json` file itself, command line options 
 | `forceGraphicsProtocol` | `--force-graphics-protocol` | `PITWALL_FORCEGRAPHICSPROTOCOL` | Use this inline graphics protocol instead of detecting one: `Kitty`, `Sixel` or `iTerm`. |
 | `preventDisplaySleep` | `--prevent-sleep` | `PITWALL_PREVENTDISPLAYSLEEP` | Keep the display awake while Pitwall runs. Default `false`. |
 | `enablePositionSmoothing` | | `PITWALL_ENABLEPOSITIONSMOOTHING` | Glide cars between position updates (they show slightly behind live). Default `true`. |
+| `frameRate` | | `PITWALL_FRAMERATE` | How many times a second pages with moving cars, gaps and telemetry redraw. Higher is smoother but uses more CPU; lower it over a slow connection. Default `30`. |
 | `formula1AccessToken` | | `PITWALL_FORMULA1ACCESSTOKEN` | Your F1 TV token, normally set by logging in. |
 
 Default locations:

@@ -24,6 +24,7 @@ public sealed class InfoDisplay(
             [bold]Verbose Mode:[/]          {options.Value.Verbose}
             [bold]Forced Protocol:[/]       {options.Value.ForceGraphicsProtocol?.ToString() ?? "None"}
             [bold]Prevent Display Sleep:[/] {options.Value.PreventDisplaySleep}
+            [bold]Frame Rate:[/]            {options.Value.FrameRate} fps
             [bold]F1 TV Account:[/]         {accountService.IsAuthenticated}
             [bold]Config Override File:[/]  {File.Exists(
                 ConsoleOptions.ConfigFilePath

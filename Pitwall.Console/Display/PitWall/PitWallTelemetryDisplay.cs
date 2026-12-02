@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Pitwall.Console.Graphics;
 using Pitwall.Data;
 using Spectre.Console;
@@ -18,7 +19,8 @@ public sealed class PitWallTelemetryDisplay(
     CarTelemetryHistoryProcessor telemetry,
     TimingStatsProcessor timingStats,
     Formula1Account account,
-    ITerminalImages images
+    ITerminalImages images,
+    IOptions<ConsoleOptions> options
 ) : IDisplay
 {
     // Rows of each car's column above and below the trace strips: title bar and legend, and
@@ -84,7 +86,9 @@ public sealed class PitWallTelemetryDisplay(
     // Smoothed values glide between feed updates, so redraw quickly to show the motion; when
     // drawing the traces as an image, its cost sets the pace
     public TimeSpan FrameInterval =>
-        _image.Supported ? _image.FrameInterval : IDisplay.LiveFrameInterval;
+        _image.Supported
+            ? _image.FrameInterval(options.Value.LiveFrameInterval())
+            : options.Value.LiveFrameInterval();
 
     public Task PostContentDrawAsync(bool forceDraw) => _image.DrawAsync(forceDraw);
 
@@ -300,7 +304,13 @@ public sealed class PitWallTelemetryDisplay(
         {
             ("vCar", "SPD", hasLive ? $"{live.Speed}" : "–", "kph", "#3399ff"),
             ("nEngine", "RPM", hasLive ? $"{live.Rpm}" : "–", "rpm", "#dc50ff"),
-            ("NGear", "GEAR", hasLive ? (live.Gear == 0 ? "N" : $"{live.Gear}") : "–", "", "#ffe600"),
+            (
+                "NGear",
+                "GEAR",
+                hasLive ? (live.Gear == 0 ? "N" : $"{live.Gear}") : "–",
+                "",
+                "#ffe600"
+            ),
             ("rThrottle", "THR", hasLive ? $"{live.Throttle}" : "–", "%", "#00dc00"),
             ("pBrake", "BRK", hasLive && live.Brake > 0 ? "ON" : "OFF", "", "#ff2828"),
         };
@@ -311,8 +321,8 @@ public sealed class PitWallTelemetryDisplay(
                     "DRS",
                     "DRS",
                     hasLive && live.DrsOpen ? "OPEN"
-                        : channels?.Drs is 8 ? "ELIG"
-                        : "SHUT",
+                    : channels?.Drs is 8 ? "ELIG"
+                    : "SHUT",
                     "",
                     "#00c8e6"
                 )
@@ -329,8 +339,8 @@ public sealed class PitWallTelemetryDisplay(
                     string.Concat(
                         row.Select(x =>
                             full
-                                ? $"[{x.Colour}]{x.Name,-9}[/] [bold white]{x.Value,6}[/] [grey]{x.Unit,-3}[/]  "
-                                : $"[{x.Colour}]{x.Short,-4}[/][bold white]{x.Value,5}[/][grey]{x.Unit,-3}[/] "
+                                ? $"[{x.Colour}]{x.Name, -9}[/] [bold white]{x.Value, 6}[/] [grey]{x.Unit, -3}[/]  "
+                                : $"[{x.Colour}]{x.Short, -4}[/][bold white]{x.Value, 5}[/][grey]{x.Unit, -3}[/] "
                         )
                     )
                 )

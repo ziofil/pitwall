@@ -65,6 +65,21 @@ public sealed class SettingsTests : IDisposable
         JsonNode.Parse(System.IO.File.ReadAllText(ConfigFile.FilePath))!.AsObject();
 
     [Fact]
+    public async Task TheFrameRateSavesAsANumberAndAppliesNow()
+    {
+        var frameRate = Find("FrameRate");
+        Assert.Equal("30", _store.Value(frameRate));
+        Assert.Equal("60", _store.Next(frameRate));
+
+        Assert.Null(await _store.SaveAsync(frameRate, "60"));
+
+        Assert.Equal(60, _console.FrameRate);
+        Assert.Equal(TimeSpan.FromSeconds(1.0 / 60), _console.LiveFrameInterval());
+        Assert.Equal(60, File()["FrameRate"]!.GetValue<int>());
+        Assert.Null(_store.Pending(frameRate));
+    }
+
+    [Fact]
     public async Task TogglingANotificationSavesItAndAppliesItNow()
     {
         var notify = Find("Notify");

@@ -15,7 +15,6 @@ public sealed class InlineImage(ITerminalImages images)
     /// <summary>Images are rendered no wider or taller than this, in pixels.</summary>
     public const int MaxPixels = 1600;
 
-    private static readonly TimeSpan FastestFrame = IDisplay.LiveFrameInterval;
     private static readonly TimeSpan SlowestFrame = TimeSpan.FromMilliseconds(500);
 
     private string[] _sequence = [];
@@ -29,18 +28,15 @@ public sealed class InlineImage(ITerminalImages images)
     public (int Row, int Column, int Columns, int Rows)? Area { get; private set; }
 
     /// <summary>
-    /// How often the page should redraw: as fast as 30 fps, slower if rendering and sending the
-    /// image takes a large share of each frame.
+    /// How often the page should redraw: as often as <paramref name="fastest"/>, less often if
+    /// rendering and sending the image takes a large share of each frame.
     /// </summary>
-    public TimeSpan FrameInterval
+    public TimeSpan FrameInterval(TimeSpan fastest)
     {
-        get
-        {
-            var interval = TimeSpan.FromMilliseconds(_averageCostMs * 3);
-            return interval < FastestFrame ? FastestFrame
-                : interval > SlowestFrame ? SlowestFrame
-                : interval;
-        }
+        var interval = TimeSpan.FromMilliseconds(_averageCostMs * 3);
+        return interval < fastest ? fastest
+            : interval > SlowestFrame ? SlowestFrame
+            : interval;
     }
 
     /// <summary>The terminal window size in cells.</summary>

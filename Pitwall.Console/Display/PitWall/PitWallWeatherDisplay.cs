@@ -52,10 +52,9 @@ public sealed class PitWallWeatherDisplay(
 
     // Plays the radar loop; nothing else on the page changes faster than the weather feed
     public TimeSpan FrameInterval =>
-        _image.Supported && _image.FrameInterval < TimeSpan.FromMilliseconds(100)
-            ? TimeSpan.FromMilliseconds(100)
-        : _image.Supported ? _image.FrameInterval
-        : TimeSpan.FromMilliseconds(IDisplay.DefaultFrameIntervalMs);
+        _image.Supported
+            ? _image.FrameInterval(TimeSpan.FromMilliseconds(100))
+            : TimeSpan.FromMilliseconds(IDisplay.DefaultFrameIntervalMs);
 
     public Task PostContentDrawAsync(bool forceDraw) => _image.DrawAsync(forceDraw);
 

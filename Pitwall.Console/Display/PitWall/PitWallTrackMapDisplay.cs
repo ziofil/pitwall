@@ -53,8 +53,8 @@ public sealed class PitWallTrackMapDisplay(
     public TimeSpan FrameInterval =>
         !options.Value.EnablePositionSmoothing
             ? TimeSpan.FromMilliseconds(IDisplay.DefaultFrameIntervalMs)
-        : _image.Supported ? _image.FrameInterval
-        : IDisplay.LiveFrameInterval;
+        : _image.Supported ? _image.FrameInterval(options.Value.LiveFrameInterval())
+        : options.Value.LiveFrameInterval();
 
     internal sealed record CarOnTrack(
         string Number,
@@ -226,7 +226,15 @@ public sealed class PitWallTrackMapDisplay(
         _ring = TimeRing(cars);
         return _ring is null
             ? cars
-            : [.. cars.Select(x => x with { Progress = _ring.Progress.GetValueOrDefault(x.Number, x.Progress) })];
+            :
+            [
+                .. cars.Select(x =>
+                    x with
+                    {
+                        Progress = _ring.Progress.GetValueOrDefault(x.Number, x.Progress),
+                    }
+                ),
+            ];
     }
 
     /// <summary>The ring in time: each car's place on it, the lap time it spans, and rejoins.</summary>
@@ -534,7 +542,9 @@ public sealed class PitWallTrackMapDisplay(
                 PitLossSource.VirtualSafetyCar => " UNDER VSC",
                 _ => "",
             };
-            lines.Add(($"RING = 1 LAP = {PitWallTheme.LapTime(ring.LapSeconds)}", PitWallTheme.Dim));
+            lines.Add(
+                ($"RING = 1 LAP = {PitWallTheme.LapTime(ring.LapSeconds)}", PitWallTheme.Dim)
+            );
             lines.Add(($"PIT LOSS {ring.PitLoss.Seconds:0.0}s{status}", PitWallTheme.Dim));
         }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Json;
@@ -97,6 +98,14 @@ public sealed class SettingsStore(
             AppliesNow: true
         ),
         new(
+            nameof(ConsoleOptions.FrameRate),
+            "Frame rate",
+            "How many times a second cars, gaps and telemetry are redrawn as they move. Higher is smoother but uses more CPU; lower it over a slow connection.",
+            SettingKind.Choice,
+            AppliesNow: true,
+            ["15", "30", "60", "120"]
+        ),
+        new(
             nameof(ConsoleOptions.PreferFfmpegPlayback),
             "Play radio with FFmpeg",
             "Use ffplay for team radio instead of afplay (macOS) or mpg123 (Linux).",
@@ -145,6 +154,9 @@ public sealed class SettingsStore(
             nameof(LiveTimingOptions.Notify) => OnOff(liveTimingOptions.Value.Notify),
             nameof(ConsoleOptions.EnablePositionSmoothing) => OnOff(
                 options.EnablePositionSmoothing
+            ),
+            nameof(ConsoleOptions.FrameRate) => options.FrameRate.ToString(
+                CultureInfo.InvariantCulture
             ),
             nameof(ConsoleOptions.PreferFfmpegPlayback) => OnOff(options.PreferFfmpegPlayback),
             nameof(ConsoleOptions.PreventDisplaySleep) => OnOff(options.PreventDisplaySleep),
@@ -239,6 +251,9 @@ public sealed class SettingsStore(
             case SettingKind.Toggle:
                 node = value == "On";
                 break;
+            case SettingKind.Choice when setting.Path == nameof(ConsoleOptions.FrameRate):
+                node = int.Parse(value, CultureInfo.InvariantCulture);
+                break;
             case SettingKind.Choice:
                 node = value == Automatic ? null : value;
                 break;
@@ -264,7 +279,7 @@ public sealed class SettingsStore(
         await ConfigFile.SetAsync(setting.Path, node);
         if (setting.AppliesNow)
         {
-            ApplyNow(setting, value == "On");
+            ApplyNow(setting, value);
         }
         else if (value == Value(setting))
         {
@@ -278,8 +293,9 @@ public sealed class SettingsStore(
         return null;
     }
 
-    private void ApplyNow(Setting setting, bool on)
+    private void ApplyNow(Setting setting, string value)
     {
+        var on = value == "On";
         switch (setting.Path)
         {
             case nameof(LiveTimingOptions.Notify):
@@ -288,6 +304,9 @@ public sealed class SettingsStore(
                 break;
             case nameof(ConsoleOptions.EnablePositionSmoothing):
                 consoleOptions.Value.EnablePositionSmoothing = on;
+                break;
+            case nameof(ConsoleOptions.FrameRate):
+                consoleOptions.Value.FrameRate = int.Parse(value, CultureInfo.InvariantCulture);
                 break;
             case nameof(ConsoleOptions.PreferFfmpegPlayback):
                 consoleOptions.Value.PreferFfmpegPlayback = on;

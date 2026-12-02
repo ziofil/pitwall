@@ -47,6 +47,22 @@ public sealed record ConsoleOptions : LiveTimingOptions
     /// </summary>
     public bool EnablePositionSmoothing { get; set; } = true;
 
+    /// <summary>
+    /// How many times a second pages showing live values (cars, gaps, telemetry, the lap delta)
+    /// redraw at most, so they move smoothly between the feed's updates. Higher is smoother, at
+    /// the cost of more CPU and more output for the terminal to draw; pages drawing images slow
+    /// down by themselves when frames take too long.
+    /// Defaults to 30.
+    /// </summary>
+    public int FrameRate { get; set; } = DefaultFrameRate;
+
+    /// <summary>The default <see cref="FrameRate"/>.</summary>
+    public const int DefaultFrameRate = 30;
+
+    /// <summary>The redraw interval of pages showing live values, from <see cref="FrameRate"/>.</summary>
+    public TimeSpan LiveFrameInterval() =>
+        TimeSpan.FromSeconds(1.0 / Math.Clamp(FrameRate, 1, 240));
+
     private static string GetConfigFilePath()
     {
         if (OperatingSystem.IsWindows())

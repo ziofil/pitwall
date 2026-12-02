@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Pitwall.Console.Graphics;
 using Pitwall.Data;
 using Spectre.Console;
@@ -24,7 +25,8 @@ public sealed class PitWallStrategyDisplay(
     PitLaneTimeCollectionProcessor pitLaneTimes,
     LapCountProcessor lapCount,
     LapDelta lapDelta,
-    ITerminalImages images
+    ITerminalImages images,
+    IOptions<ConsoleOptions> options
 ) : IDisplay
 {
     /// <summary>Rows taken by the car panels and the notes line under the race trace.</summary>
@@ -42,7 +44,9 @@ public sealed class PitWallStrategyDisplay(
     // Smoothed values glide between feed updates, so redraw quickly to show the motion; when
     // drawing the race trace as an image, its cost sets the pace
     public TimeSpan FrameInterval =>
-        _image.Supported ? _image.FrameInterval : IDisplay.LiveFrameInterval;
+        _image.Supported
+            ? _image.FrameInterval(options.Value.LiveFrameInterval())
+            : options.Value.LiveFrameInterval();
 
     public Task PostContentDrawAsync(bool forceDraw) => _image.DrawAsync(forceDraw);
 
@@ -125,7 +129,9 @@ public sealed class PitWallStrategyDisplay(
             .Select(sector =>
                 lines
                     .Values.Select(x =>
-                        x.Sectors.GetValueOrDefault($"{sector}")?.Segments.Keys.DefaultIfEmpty(-1).Max() + 1
+                        x.Sectors.GetValueOrDefault($"{sector}")
+                            ?.Segments.Keys.DefaultIfEmpty(-1)
+                            .Max() + 1
                         ?? 0
                     )
                     .DefaultIfEmpty(0)
@@ -196,29 +202,27 @@ public sealed class PitWallStrategyDisplay(
         else
         {
             _image.Clear();
-            chart = new Layout("Cars").SplitColumns(
-                [
-                    .. cars.Select(car =>
-                        new Layout(car.Title).SplitRows(
-                            new Layout(
-                                "Title",
-                                new SingleLine(
-                                    $"[bold #{car.Colour}] {car.Title}[/]"
-                                        + (
-                                            car.Trace is { } trace
-                                                ? $"  [bold #{car.LiveColour}]{trace.Live:+0.000;-0.000}[/] [grey]vs best {PitWallTheme.LapTime(trace.BestSeconds)}[/]"
-                                                : ""
-                                        )
-                                )
-                            ).Size(1),
-                            new Layout(
-                                "Graph",
-                                new CanvasRenderable(canvas => LapDeltaChart.Draw(canvas, car), 10)
+            chart = new Layout("Cars").SplitColumns([
+                .. cars.Select(car =>
+                    new Layout(car.Title).SplitRows(
+                        new Layout(
+                            "Title",
+                            new SingleLine(
+                                $"[bold #{car.Colour}] {car.Title}[/]"
+                                    + (
+                                        car.Trace is { } trace
+                                            ? $"  [bold #{car.LiveColour}]{trace.Live:+0.000;-0.000}[/] [grey]vs best {PitWallTheme.LapTime(trace.BestSeconds)}[/]"
+                                            : ""
+                                    )
                             )
+                        ).Size(1),
+                        new Layout(
+                            "Graph",
+                            new CanvasRenderable(canvas => LapDeltaChart.Draw(canvas, car), 10)
                         )
-                    ),
-                ]
-            );
+                    )
+                ),
+            ]);
         }
 
         return new Panel(chart)
@@ -273,7 +277,14 @@ public sealed class PitWallStrategyDisplay(
                 1,
                 columns - 2,
                 rows - PitWallComponents.BodyRowsOffset - RowsBelowTrace - 2,
-                (width, height) => ChartRenderers.RaceTrace(lines, bands, lapCount.Latest?.TotalLaps, width, height)
+                (width, height) =>
+                    ChartRenderers.RaceTrace(
+                        lines,
+                        bands,
+                        lapCount.Latest?.TotalLaps,
+                        width,
+                        height
+                    )
             );
             chart = new Text("");
         }
@@ -603,10 +614,7 @@ public sealed class PitWallStrategyDisplay(
 
         // Leave space on the left for the seconds, on the right for driver labels, and the
         // bottom row for lap numbers
-        var plot = new BrailleCanvas(
-            Math.Max(1, canvas.Columns - labelColumns - gutter),
-            rows
-        );
+        var plot = new BrailleCanvas(Math.Max(1, canvas.Columns - labelColumns - gutter), rows);
         var rangeX = maxLap - minLap;
 
         // Grid: at each labelled second and every 5 laps

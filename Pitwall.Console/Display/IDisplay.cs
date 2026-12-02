@@ -20,12 +20,6 @@ public interface IDisplay
     const int DefaultFrameIntervalMs = 150;
 
     /// <summary>
-    /// The redraw interval of pages showing live values (see <see cref="Pitwall.Data.LiveSignals"/>),
-    /// which move between the feed's updates: 30 frames a second.
-    /// </summary>
-    static readonly TimeSpan LiveFrameInterval = TimeSpan.FromMilliseconds(33);
-
-    /// <summary>
     /// How often this screen should be redrawn. A screen can override it to run faster than the
     /// app default without affecting any other screen's render rate.
     /// </summary>
