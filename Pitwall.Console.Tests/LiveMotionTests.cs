@@ -124,3 +124,54 @@ public class LiveMotionTests(SteppedSessionFixture fixture, ITestOutputHelper ou
         Assert.True(largestGapStep < 0.05, $"A gap changed by {largestGapStep:0.000}s in a frame");
     }
 }
+
+/// <summary>
+/// Plays the qualifying recording forward a frame at a time and checks the live delta to each
+/// car's best lap moves with the car, rather than waiting for each batch of telemetry. Its own
+/// class, so its own session: the services hold one recording at a time.
+/// </summary>
+public class LapDeltaMotionTests(SteppedSessionFixture fixture, ITestOutputHelper output)
+    : IClassFixture<SteppedSessionFixture>
+{
+    private const int Fps = 50;
+
+    [Fact]
+    public void TheLapDeltaMovesEveryFrame()
+    {
+        var services = fixture.Services;
+        var clock = services.GetRequiredService<IDateTimeProvider>();
+        var delta = services.GetRequiredService<LapDelta>();
+
+        // Both McLarens on their final push laps in Q3
+        using var player = new SessionPlayer(services, SampleData.Folder("2026_Austin_Qualifying"));
+        var moment = new DateTimeOffset(2026, 10, 24, 22, 0, 48, TimeSpan.Zero);
+        player.PlayUntil(() => clock.Utc >= moment);
+
+        var start = clock.Utc;
+        var frame = TimeSpan.FromSeconds(1.0 / Fps);
+        var last = new Dictionary<string, double>();
+        var steps = new List<double>();
+        for (var i = 1; i <= 12 * Fps; i++)
+        {
+            player.PlayTo(start + (frame * i));
+            foreach (var number in new[] { "1", "81" })
+            {
+                if (delta.Live(number) is not { } live)
+                    continue;
+                if (last.TryGetValue(number, out var previous))
+                    steps.Add(Math.Abs(live - previous));
+                last[number] = live;
+            }
+        }
+
+        // It changes as the car goes round, so a frame where it doesn't is one where it's waiting
+        // for the next telemetry, to then catch up at once
+        var held = steps.Count(x => x < 1e-5);
+        output.WriteLine(
+            $"Delta: {steps.Count} frames, {held} held, largest step {steps.Max():0.0000}s"
+        );
+        Assert.True(steps.Count > 1000);
+        Assert.True(held < steps.Count / 10, $"{held} of {steps.Count} frames held still");
+        Assert.True(steps.Max() < 0.02, $"The delta changed by {steps.Max():0.000}s in a frame");
+    }
+}

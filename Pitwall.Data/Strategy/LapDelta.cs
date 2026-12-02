@@ -88,14 +88,6 @@ public sealed class LapDelta(
             return null;
 
         var samples = current.Samples.ToList();
-        if (
-            telemetry.TryGetLive(driverNumber, out var live)
-            && live.Elapsed > samples[^1].Elapsed
-            && live.Distance >= samples[^1].Distance
-        )
-        {
-            samples.Add(live);
-        }
 
         // The official sector times of both laps, as cumulative times from the line
         var bestSectors = SectorTimes(
@@ -112,6 +104,21 @@ public sealed class LapDelta(
         for (var i = 0; i < Math.Min(currentSectors.Count, bestEnds.Count); i++)
             anchors.Add((DistanceAtTime(samples, currentSectors[i]), bestEnds[i]));
 
+        // The lap as far as the car is drawn, which is behind the newest telemetry: the live
+        // sample moves every frame, so the delta does too, rather than once per telemetry batch
+        var live = false;
+        if (telemetry.TryGetLive(driverNumber, out var position))
+        {
+            var behind = samples.FindIndex(x => x.Elapsed >= position.Elapsed);
+            if (behind > 0)
+                samples.RemoveRange(behind, samples.Count - behind);
+            if (behind != 0 && position.Distance >= samples[^1].Distance)
+            {
+                samples.Add(position);
+                live = true;
+            }
+        }
+
         var points = new List<DeltaPoint>(samples.Count);
         foreach (var sample in samples)
         {
@@ -124,7 +131,8 @@ public sealed class LapDelta(
 
         if (points.Count == 0)
             return null;
-        points = Despike(points);
+        // Spikes come from the sparse recorded samples; the live one is from a fit, so is kept
+        points = live ? [.. Despike(points[..^1]), points[^1]] : Despike(points);
         var now = points[^1].Delta;
         return Math.Abs(now) > MaxDelta
             ? null

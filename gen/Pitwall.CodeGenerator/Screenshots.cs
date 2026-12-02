@@ -68,6 +68,9 @@ public sealed class Screenshots
         public void Dispose() => Font.Dispose();
     }
 
+    // The pages the README shows still; the others it shows moving, from Animations
+    private static readonly Screen[] Pages = [Screen.PitWallStrategy, Screen.PitWallComms];
+
     public async Task RenderAsync(string repositoryRoot, string session, int lap, string? team)
     {
         using var canvas = new Canvas(FontSize);
@@ -103,7 +106,7 @@ public sealed class Screenshots
                 await Terminal.OutLineAsync($"  Transcription problem: {problem}");
         }
 
-        foreach (var (screen, name) in PitWallComponents.Pages)
+        foreach (var (screen, name) in PitWallComponents.Pages.Where(x => Pages.Contains(x.Screen)))
         {
             using var screenshot = await RenderPageAsync(services, canvas, screen);
             using var data = screenshot.Encode(SKEncodedImageFormat.Png, 100);

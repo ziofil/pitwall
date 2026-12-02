@@ -3,7 +3,9 @@
 
 **See an F1 session the way a team does.** Pick a team, and Pitwall turns the official live timing feed into a set of pit wall screens built around that team's two cars, in your terminal: the timing monitor, a strategist's view, engineer-style telemetry, a track display and the radio.
 
-![The timing monitor during the 2026 Mexico City Grand Prix, following Red Bull Racing](docs/images/timing.png)
+And it all moves smoothly. The feed arrives in bursts, but cars glide round the track, gaps count up and down and the telemetry cursor sweeps along the lap in between, instead of jumping each time an update lands ([how](#live-between-the-updates)).
+
+![The timing monitor during the 2026 Mexico City Grand Prix, following Red Bull Racing](docs/images/timing.gif)
 
 The layouts follow what you can see of real pit walls: the black FIA timing monitor with its purple, green and yellow sectors, race traces, waveform telemetry, and the lap ring and track map on team screens. Everything is computed from the public live timing feed. Teams' private data, such as tyre temperatures, fuel and energy, isn't available to anyone outside the team, so Pitwall shows what can be worked out from what F1 publishes.
 
@@ -34,19 +36,11 @@ Every page follows the team you picked, and its two cars are marked in the team 
 | `5` | **Comms** | Race control messages coloured by type, with the ones about the team marked, next to the team's radio. Every radio message is transcribed automatically, on your machine, and any of them can be played. |
 | `6` | **Weather** | Track and air temperature, humidity, pressure, wind and rain now, with their change over the last 15 minutes and a chart of the session so far. In live sessions, the rain forecast at the circuit for the next 3 hours ([Open-Meteo](https://open-meteo.com)) and an animated rain radar around it ([RainViewer](https://www.rainviewer.com), map © [CARTO](https://carto.com) © OpenStreetMap). For strategy: which tyres the field is on, the team's tyres, and whether the last laps on wet tyres are faster than on slicks. |
 
-All screenshots are from the 2026 Mexico City Grand Prix, lap 56 of 71, following Red Bull Racing.
+These screenshots, and the timing monitor above, are from the 2026 Mexico City Grand Prix, lap 56 of 71, following Red Bull Racing. The telemetry and track pages are [further down](#live-between-the-updates), moving.
 
 **Strategy.** The race trace shows the safety car around lap 44, when the field closes up, and the red flag that followed: after the standing restart the gaps reset and the lines converge. Below it, each car's tyres, pace, gaps and their trend, where it would rejoin if it pitted now, and its stops (including the time spent in the pit lane during the red flag).
 
 ![The strategy page: race trace and both cars' panels](docs/images/strategy.png)
-
-**Telemetry.** Live values and the best speeds through each speed trap, then both cars' current lap drawn over the previous one (grey), with the white cursor at each car's position.
-
-![The telemetry page](docs/images/telemetry.png)
-
-**Track.** Where every car is around the lap and on the circuit, with the latest race control messages inside the ring.
-
-![The track page: lap ring and circuit map](docs/images/track.png)
 
 **Comms.** Race control messages coloured by type, with the ones about the team marked, and the team's radio.
 
@@ -67,17 +61,13 @@ The live timing feed arrives in bursts: each car's gaps every few seconds, posit
 - Real jumps stay jumps, at the moment they happened: a pit stop in a gap, or the lap distance starting again from zero at the line.
 - Values worked out from other data that change in steps (the lap ring's lap length, the pit loss behind the rejoin marks, the Δ BEST correcting at each sector line) glide from one step to the next.
 
-Pages that show live values redraw at up to 30 frames a second. These clips are played from the recordings in `Sample Data` at 50 frames a second.
+Pages that show live values redraw at up to 30 frames a second. These clips are played from the recordings in `Sample Data` at 50 frames a second, like the timing monitor at the top: there, gaps and intervals count between the timing loops.
 
-**Track.** Every car glides around the circuit and the lap ring.
+**Track.** Every car glides around the lap ring and the circuit map, with the latest race control messages inside the ring.
 
 ![Cars moving round the lap ring and the circuit map during the 2026 Mexico City Grand Prix](docs/images/track.gif)
 
-**Timing.** Gaps and intervals count between the timing loops.
-
-![Gaps and intervals changing on the timing monitor](docs/images/timing.gif)
-
-**Telemetry.** Live values and the cursor on the traces move with the car.
+**Telemetry.** Live values and the best speeds through each speed trap, then both cars' current lap drawn over the previous one (grey), with the white cursor at each car's position moving with the car.
 
 ![Live telemetry for both Red Bull Racing cars](docs/images/telemetry.gif)
 
